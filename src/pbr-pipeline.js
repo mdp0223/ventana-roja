@@ -1,0 +1,648 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const HDR_MAP = {
+  day: './hdr/day.hdr',
+  dusk: './hdr/dusk.hdr',
+  night: './hdr/night.hdr',
+  noir_rain: './hdr/night.hdr',
+  winter_war: './hdr/winter.hdr',
+  arctic: './hdr/winter.hdr',
+  desert: './hdr/desert.hdr'
+};
+
+const ENV_INTENSITY = {
+  day: 0.92,
+  dusk: 0.78,
+  night: 0.45,
+  noir_rain: 0.52,
+  winter_war: 0.88,
+  arctic: 0.92,
+  desert: 0.95
+};
+
+const FACTION_TINTS = {
+  modern: new THREE.Color(0x8c9684),
+  wehrmacht: new THREE.Color(0x9ca49b),
+  red_army: new THREE.Color(0xa69474),
+  insurgent: new THREE.Color(0xc2ac86),
+  syndicate: new THREE.Color(0x454a56),
+  ace: new THREE.Color(0xd2dce4)
+};
+
+const HORIZON_FALLBACK = {
+  day: 0x9aa4ad,
+  dusk: 0x6f5968,
+  night: 0x161d29,
+  noir_rain: 0x171b22,
+  winter_war: 0x9aa5ad,
+  arctic: 0x98aab8,
+  desert: 0xc29e74
+};
+
+function readHdrChannel(data, isHalf, idx) {
+  const v = data[idx];
+  return isHalf ? THREE.DataUtils.fromHalfFloat(v) : (v ?? 0);
+}
+
+function sampleHdrHorizonColor(hdrTex) {
+  const img = hdrTex?.image;
+  if (!img?.data || !img.width || !img.height) return null;
+  const { data, width, height } = img;
+  const isHalf = hdrTex.type === THREE.HalfFloatType || data instanceof Uint16Array;
+  const yStart = Math.floor(height * 0.46);
+  const yEnd = Math.min(height - 1, Math.ceil(height * 0.54));
+  const stepX = Math.max(1, Math.floor(width / 64));
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = yStart; y <= yEnd; y++) {
+    for (let x = 0; x < width; x += stepX) {
+      const idx = (y * width + x) * 4;
+      r += Math.min(3.0, Math.max(0, readHdrChannel(data, isHalf, idx)));
+      g += Math.min(3.0, Math.max(0, readHdrChannel(data, isHalf, idx + 1)));
+      b += Math.min(3.0, Math.max(0, readHdrChannel(data, isHalf, idx + 2)));
+      n++;
+    }
+  }
+  if (!n) return null;
+  const tr = r / n;
+  const tg = g / n;
+  const tb = b / n;
+  // Soft filmic compression so fog matches ACES tone-mapped sky horizon
+  return new THREE.Color(
+    tr / (1 + tr),
+    tg / (1 + tg),
+    tb / (1 + tb)
+  );
+}
+
+export function dequantizeGeometry(geo) {
+  if (!geo?.attributes) return geo;
+  for (const name of Object.keys(geo.attributes)) {
+    const attr = geo.attributes[name];
+    if (!attr) continue;
+    const isFloat32 = attr.array instanceof Float32Array && !attr.normalized && !attr.isInterleavedBufferAttribute;
+    if (isFloat32) continue;
+    const itemSize = attr.itemSize;
+    const count = attr.count;
+    const arr = new Float32Array(count * itemSize);
+    for (let i = 0; i < count; i++) {
+      for (let k = 0; k < itemSize; k++) {
+        arr[i * itemSize + k] = attr.getComponent(i, k);
+      }
+    }
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, itemSize, false));
+  }
+  return geo;
+}
+
+export function ensureGeometryUvAo(geo) {
+  if (!geo?.attributes) return geo;
+  const uv = geo.attributes.uv;
+  if (uv) {
+    if (!geo.attributes.uv1) geo.setAttribute('uv1', uv);
+    if (!geo.attributes.uv2) geo.setAttribute('uv2', uv);
+  }
+  return geo;
+}
+
+function attachAnchorNodes(root, defs) {
+  const anchors = {};
+  for (const [name, coords] of Object.entries(defs)) {
+    const node = new THREE.Object3D();
+    node.name = `anchor_${name}`;
+    node.position.set(coords[0] || 0, coords[1] || 0, coords[2] || 0);
+    root.add(node);
+    anchors[name] = node;
+  }
+  root.userData.anchors = anchors;
+  return anchors;
+}
+
+export function createWireframePlaceholder(w = 1, h = 1, d = 1, color = 0xd9b36a) {
+  const geo = new THREE.BoxGeometry(Math.max(0.04, w), Math.max(0.04, h), Math.max(0.04, d));
+  const mat = new THREE.MeshBasicMaterial({
+    color,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.88
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.isPlaceholder = true;
+  return mesh;
+}
+
+export function createPbrPipeline(renderer, scene) {
+  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const manager = new THREE.LoadingManager();
+
+  const ktx2Loader = new KTX2Loader(manager)
+    .setTranscoderPath('./libs/basis/')
+    .detectSupport(renderer);
+
+  const dracoLoader = new DRACOLoader(manager)
+    .setDecoderPath('./libs/draco/');
+
+  const gltfLoader = new GLTFLoader(manager);
+  gltfLoader.setKTX2Loader(ktx2Loader);
+  gltfLoader.setDRACOLoader(dracoLoader);
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+
+  const hdrLoader = new HDRLoader(manager);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  const envCache = new Map();
+  const hdrHorizonColors = new Map();
+  const texSetCache = new Map();
+  const gltfCache = new Map();
+  const gltfResolved = new Map();
+  const charMatCache = new Map();
+  let manifest = null;
+  let envApplyToken = 0;
+  let activeEnvKey = null;
+  let activeSkyKey = 'day';
+  let manualExposureScale = 1.0;
+
+  async function applyEnvironment(skyKey = 'day') {
+    const token = ++envApplyToken;
+    activeSkyKey = skyKey;
+    const hdrUrl = HDR_MAP[skyKey] || HDR_MAP.day;
+    const intensity = (ENV_INTENSITY[skyKey] ?? 0.85) * manualExposureScale;
+    scene.environmentIntensity = intensity;
+
+    if (activeEnvKey === hdrUrl && envCache.has(hdrUrl)) {
+      scene.environment = envCache.get(hdrUrl);
+      return scene.environment;
+    }
+
+    if (!envCache.has(hdrUrl)) {
+      const p = hdrLoader.loadAsync(hdrUrl).then((hdrTex) => {
+        const hCol = sampleHdrHorizonColor(hdrTex);
+        if (hCol) hdrHorizonColors.set(hdrUrl, hCol);
+        hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+        const rt = pmrem.fromEquirectangular(hdrTex);
+        hdrTex.dispose();
+        return rt.texture;
+      }).catch((err) => {
+        console.warn('[PBR] Failed to load HDRI:', hdrUrl, err);
+        return null;
+      });
+      envCache.set(hdrUrl, p);
+    }
+
+    const envTex = await envCache.get(hdrUrl);
+    if (token !== envApplyToken || !envTex) return envTex;
+    envCache.set(hdrUrl, envTex);
+    activeEnvKey = hdrUrl;
+    scene.environment = envTex;
+    scene.environmentIntensity = (ENV_INTENSITY[activeSkyKey] ?? 0.85) * manualExposureScale;
+    return envTex;
+  }
+
+  function setEnvironmentExposureScale(scale = 1.0) {
+    manualExposureScale = Math.max(0.25, Math.min(2.5, scale));
+    scene.environmentIntensity = (ENV_INTENSITY[activeSkyKey] ?? 0.85) * manualExposureScale;
+  }
+
+  function getHorizonColor(skyKey = activeSkyKey, fallbackHex = null) {
+    const hdrUrl = HDR_MAP[skyKey] || HDR_MAP.day;
+    const sampled = hdrHorizonColors.get(hdrUrl);
+    if (sampled) return sampled.clone();
+    return new THREE.Color(fallbackHex ?? HORIZON_FALLBACK[skyKey] ?? 0x8e99a3);
+  }
+
+  function loadKtx2Tex(url, isColor) {
+    return ktx2Loader.loadAsync(url).then((tex) => {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = maxAniso;
+      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      return tex;
+    });
+  }
+
+  async function loadPbrTextureSet(setName) {
+    if (texSetCache.has(setName)) return texSetCache.get(setName);
+    const base = `./textures/pbr/${setName}`;
+    const p = Promise.all([
+      loadKtx2Tex(`${base}_color.ktx2`, true),
+      loadKtx2Tex(`${base}_normal.ktx2`, false),
+      loadKtx2Tex(`${base}_orm.ktx2`, false)
+    ]).then(([color, normal, orm]) => ({ color, normal, orm }));
+    texSetCache.set(setName, p);
+    return p;
+  }
+
+  function cloneTiledTextures(set, tileMeters = 1.5) {
+    const rep = 1 / Math.max(0.05, tileMeters);
+    const cloneTex = (t) => {
+      const c = t.clone();
+      c.repeat.set(rep, rep);
+      c.needsUpdate = false;
+      return c;
+    };
+    return {
+      map: cloneTex(set.color),
+      normalMap: cloneTex(set.normal),
+      ormMap: cloneTex(set.orm)
+    };
+  }
+
+  async function createPbrMaterial(setName, opts = {}) {
+    const {
+      tile = 1.5,
+      color = 0xffffff,
+      roughness = 1.0,
+      metalness = 1.0,
+      normalScale = 1.0,
+      aoMapIntensity = 0.85,
+      envMapIntensity = 1.0,
+      vertexColors = false,
+      disableMetalMap = false
+    } = opts;
+
+    try {
+      const set = await loadPbrTextureSet(setName);
+      const t = cloneTiledTextures(set, tile);
+      return new THREE.MeshStandardMaterial({
+        color,
+        map: t.map,
+        normalMap: t.normalMap,
+        normalScale: new THREE.Vector2(normalScale, normalScale),
+        roughnessMap: t.ormMap,
+        aoMap: t.ormMap,
+        aoMapIntensity,
+        metalnessMap: disableMetalMap ? null : t.ormMap,
+        roughness,
+        metalness,
+        envMapIntensity,
+        vertexColors
+      });
+    } catch (err) {
+      console.warn('[PBR] Fallback material for texture set:', setName, err);
+      return new THREE.MeshStandardMaterial({
+        color,
+        roughness: Math.min(1, roughness * 0.85),
+        metalness: disableMetalMap ? metalness : 0.08,
+        vertexColors
+      });
+    }
+  }
+
+  async function loadManifest() {
+    if (manifest) return manifest;
+    try {
+      const res = await fetch('./models/manifest.json');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      manifest = await res.json();
+    } catch (err) {
+      console.warn('[PBR] Missing models/manifest.json, wireframe placeholders active:', err);
+      manifest = { weapons: {}, props: {}, characters: {} };
+    }
+    return manifest;
+  }
+
+  function prepareLoadedScene(root, url = '') {
+    if (!root) return;
+    const isSandbag = /sandbag\.glb/i.test(url);
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      ensureGeometryUvAo(o.geometry);
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || !m.isMeshStandardMaterial) continue;
+        if (isSandbag) {
+          m.map = null;
+          m.color.setHex(0x8d8265);
+          m.roughness = 0.96;
+          m.metalness = 0.02;
+        }
+        if (m.roughnessMap && !m.aoMap) {
+          m.aoMap = m.roughnessMap;
+          m.aoMapIntensity = 0.75;
+        }
+        m.needsUpdate = true;
+      }
+    });
+  }
+
+  async function loadGltfCached(url) {
+    if (gltfCache.has(url)) return gltfCache.get(url);
+    const p = gltfLoader.loadAsync(url).then((gltf) => {
+      prepareLoadedScene(gltf.scene, url);
+      gltfResolved.set(url, gltf);
+      return gltf;
+    }).catch((err) => {
+      console.warn('[PBR] Failed GLB load (using wireframe fallback):', url, err);
+      gltfResolved.set(url, null);
+      return null;
+    });
+    gltfCache.set(url, p);
+    return p;
+  }
+
+  async function preloadAll(onProgress = () => {}) {
+    const mf = await loadManifest();
+    const entries = [
+      ...Object.entries(mf.weapons || {}).map(([k, v]) => ({ cat: 'weapons', key: k, ...v })),
+      ...Object.entries(mf.props || {}).map(([k, v]) => ({ cat: 'props', key: k, ...v })),
+      ...Object.entries(mf.characters || {}).map(([k, v]) => ({ cat: 'characters', key: k, ...v }))
+    ];
+    let done = 0;
+    const total = Math.max(1, entries.length);
+    await Promise.all(
+      entries.map(async (e) => {
+        await loadGltfCached(e.url);
+        done++;
+        onProgress(done / total);
+      })
+    );
+  }
+
+  function getCachedTemplate(category, key) {
+    const entry = manifest?.[category]?.[key];
+    if (!entry) return { entry: null, gltf: null };
+    return { entry, gltf: gltfResolved.get(entry.url) || null };
+  }
+
+  async function ensureTemplate(category, key) {
+    const mf = await loadManifest();
+    const entry = mf?.[category]?.[key];
+    if (!entry) return { entry: null, gltf: null };
+    const gltf = await loadGltfCached(entry.url);
+    return { entry, gltf };
+  }
+
+  function orientAxisQuaternion(forwardAxis = '-x') {
+    const q = new THREE.Quaternion();
+    if (forwardAxis === '-x') q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+    else if (forwardAxis === '+x' || forwardAxis === 'x') q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    else if (forwardAxis === '+z' || forwardAxis === 'z') q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+    else if (forwardAxis === 'y' || forwardAxis === '+y') q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    else if (forwardAxis === '-y') q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+    return q;
+  }
+
+  function buildWeaponFromTemplate(entry, gltf) {
+    const grp = new THREE.Group();
+    const len = entry?.length || 1.04;
+    const anchorDefs = {
+      grip: entry?.anchors?.grip || [0, 0, 0],
+      muzzle: entry?.anchors?.muzzle || [0, 0.025, -(len * 0.72)],
+      scopeEye: entry?.anchors?.scopeEye || [0, 0.082, -0.26]
+    };
+
+    if (!gltf?.scene) {
+      const ph = createWireframePlaceholder(0.08, 0.14, len * 0.88, 0xd9b36a);
+      ph.position.set(0, 0, -len * 0.34);
+      grp.add(ph);
+      attachAnchorNodes(grp, anchorDefs);
+      return grp;
+    }
+
+    const clone = gltf.scene.clone(true);
+    const inner = new THREE.Group();
+    clone.quaternion.premultiply(orientAxisQuaternion(entry.forwardAxis || '-x'));
+    inner.add(clone);
+    inner.updateMatrixWorld(true);
+
+    const box = new THREE.Box3().setFromObject(inner);
+    const size = box.getSize(new THREE.Vector3());
+    const maxLen = Math.max(0.001, size.z);
+    const targetLen = len;
+    const sc = targetLen / maxLen;
+    inner.scale.setScalar(sc);
+    inner.updateMatrixWorld(true);
+
+    const scaledBox = new THREE.Box3().setFromObject(inner);
+    const center = scaledBox.getCenter(new THREE.Vector3());
+    inner.position.set(-center.x, -center.y - 0.015, -scaledBox.max.z + 0.24);
+    inner.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = true;
+      }
+    });
+    grp.add(inner);
+    attachAnchorNodes(grp, anchorDefs);
+    return grp;
+  }
+
+  function instantiateWeaponSync(id) {
+    const { entry, gltf } = getCachedTemplate('weapons', id);
+    return buildWeaponFromTemplate(entry, gltf);
+  }
+
+  async function instantiateWeapon(id) {
+    const { entry, gltf } = await ensureTemplate('weapons', id);
+    return buildWeaponFromTemplate(entry, gltf);
+  }
+
+  function buildPropFromTemplate(gltf, targetDims = null, opts = {}) {
+    const { anchor = 'bottom', castShadow = true, receiveShadow = true, yaw = 0, uniformScale = false } = opts;
+    const grp = new THREE.Group();
+    if (yaw) grp.rotation.y = yaw;
+
+    if (!gltf?.scene) {
+      const w = targetDims?.[0] || 1;
+      const h = targetDims?.[1] || 1;
+      const d = targetDims?.[2] || 1;
+      const ph = createWireframePlaceholder(w, h, d, 0xd9b36a);
+      if (anchor === 'bottom') ph.position.y = h * 0.5;
+      grp.add(ph);
+      return grp;
+    }
+
+    const clone = gltf.scene.clone(true);
+    clone.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(clone);
+    const size = box.getSize(new THREE.Vector3());
+
+    if (targetDims) {
+      const sx = targetDims[0] / Math.max(0.001, size.x);
+      const sy = targetDims[1] / Math.max(0.001, size.y);
+      const sz = targetDims[2] / Math.max(0.001, size.z);
+      if (uniformScale) {
+        const s = Math.min(sx, sy, sz);
+        clone.scale.setScalar(s);
+      } else {
+        clone.scale.set(sx, sy, sz);
+      }
+    }
+    clone.updateMatrixWorld(true);
+    const sb = new THREE.Box3().setFromObject(clone);
+    const center = sb.getCenter(new THREE.Vector3());
+    clone.position.x -= center.x;
+    clone.position.z -= center.z;
+    clone.position.y -= anchor === 'bottom' ? sb.min.y : center.y;
+
+    clone.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = castShadow;
+        o.receiveShadow = receiveShadow;
+        o.matrixAutoUpdate = false;
+        o.updateMatrix();
+      }
+    });
+    grp.add(clone);
+    return grp;
+  }
+
+  function instantiatePropSync(slot, targetDims = null, opts = {}) {
+    const { gltf } = getCachedTemplate('props', slot);
+    return buildPropFromTemplate(gltf, targetDims, opts);
+  }
+
+  async function instantiateProp(slot, targetDims = null, opts = {}) {
+    const { gltf } = await ensureTemplate('props', slot);
+    return buildPropFromTemplate(gltf, targetDims, opts);
+  }
+
+  function extractPropParts(slot) {
+    const { gltf } = getCachedTemplate('props', slot);
+    if (!gltf?.scene) return [];
+    gltf.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const center = box.getCenter(new THREE.Vector3());
+    const offset = new THREE.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z);
+    const parts = [];
+    gltf.scene.traverse((o) => {
+      if (o.isMesh && o.geometry) {
+        const g = dequantizeGeometry(o.geometry.clone());
+        g.applyMatrix4(o.matrixWorld);
+        g.applyMatrix4(offset);
+        parts.push({ geometry: g, material: o.material });
+      }
+    });
+    return parts;
+  }
+
+  function getFactionMaterial(baseMat, kind, faction, isAce) {
+    const key = `${kind}:${faction}:${isAce ? 'ace' : 'std'}:${baseMat.name || 'm'}`;
+    if (charMatCache.has(key)) return charMatCache.get(key);
+    const m = baseMat.clone();
+    if (kind === 'enemy') {
+      const tint = isAce ? FACTION_TINTS.ace : (FACTION_TINTS[faction] || FACTION_TINTS.modern);
+      m.color.copy(tint);
+      if (faction === 'syndicate') {
+        m.roughness = Math.max(0.28, m.roughness * 0.65);
+      }
+    }
+    charMatCache.set(key, m);
+    return m;
+  }
+
+  function buildCharacterFromTemplate(slot, entry, gltf, faction = 'modern', isAce = false) {
+    const grp = new THREE.Group();
+    const targetH = entry?.height || 1.7;
+    const anchorDefs = {
+      headHitbox: entry?.anchors?.headHitbox || [0, targetH * 0.88, 0.02],
+      bodyHitbox: entry?.anchors?.bodyHitbox || [0, targetH * 0.52, 0.02],
+      grip: entry?.anchors?.grip || [0.16, targetH * 0.72, 0.22]
+    };
+
+    if (!gltf?.scene) {
+      const ph = createWireframePlaceholder(0.52, targetH, 0.34, slot === 'civilian' ? 0x5dd39e : 0xe2513d);
+      ph.position.y = targetH * 0.5;
+      grp.add(ph);
+      attachAnchorNodes(grp, anchorDefs);
+      return { root: grp, mixer: null };
+    }
+
+    const clone = SkeletonUtils.clone(gltf.scene);
+    clone.rotation.y = entry?.facingOffsetY ?? 0;
+
+    let mixer = null;
+    if (gltf.animations && gltf.animations.length > 0) {
+      const clip = gltf.animations.find((a) => /idle/i.test(a.name))
+        || gltf.animations.find((a) => !/tpose/i.test(a.name))
+        || gltf.animations[0];
+      if (clip) {
+        mixer = new THREE.AnimationMixer(clone);
+        const action = mixer.clipAction(clip);
+        action.play();
+        if (/samba/i.test(clip.name)) {
+          action.timeScale = 0.22;
+        }
+        mixer.update(0.05);
+      }
+    }
+
+    clone.updateMatrixWorld(true);
+    clone.traverse((o) => {
+      if (o.isSkinnedMesh && o.skeleton) o.skeleton.update();
+    });
+
+    const box = new THREE.Box3().setFromObject(clone);
+    const size = box.getSize(new THREE.Vector3());
+    const sc = targetH / Math.max(0.0001, size.y);
+    clone.scale.multiplyScalar(sc);
+    clone.updateMatrixWorld(true);
+    clone.traverse((o) => {
+      if (o.isSkinnedMesh && o.skeleton) o.skeleton.update();
+    });
+
+    const sb = new THREE.Box3().setFromObject(clone);
+    const c = sb.getCenter(new THREE.Vector3());
+    clone.position.x -= c.x;
+    clone.position.z -= c.z;
+    clone.position.y -= sb.min.y;
+
+    clone.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = false;
+        o.frustumCulled = false;
+        if (!Array.isArray(o.material) && o.material) {
+          o.material = getFactionMaterial(o.material, slot, faction, isAce);
+        }
+      }
+    });
+
+    grp.add(clone);
+    attachAnchorNodes(grp, anchorDefs);
+    return { root: grp, mixer };
+  }
+
+  function instantiateCharacterSync(kind = 'enemy', faction = 'modern', isAce = false) {
+    const slot = kind === 'civ' ? 'civilian' : 'enemy';
+    const { entry, gltf } = getCachedTemplate('characters', slot);
+    return buildCharacterFromTemplate(slot, entry, gltf, faction, isAce);
+  }
+
+  async function instantiateCharacter(kind = 'enemy', faction = 'modern', isAce = false) {
+    const slot = kind === 'civ' ? 'civilian' : 'enemy';
+    const { entry, gltf } = await ensureTemplate('characters', slot);
+    return buildCharacterFromTemplate(slot, entry, gltf, faction, isAce);
+  }
+
+  return {
+    applyEnvironment,
+    setEnvironmentExposureScale,
+    getHorizonColor,
+    loadPbrTextureSet,
+    createPbrMaterial,
+    loadManifest,
+    preloadAll,
+    ensureTemplate,
+    getCachedTemplate,
+    instantiateWeapon,
+    instantiateWeaponSync,
+    instantiateProp,
+    instantiatePropSync,
+    extractPropParts,
+    instantiateCharacter,
+    instantiateCharacterSync,
+    createWireframePlaceholder,
+    dispose() {
+      ktx2Loader.dispose();
+      dracoLoader.dispose();
+      pmrem.dispose();
+    }
+  };
+}

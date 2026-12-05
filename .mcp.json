@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "metavr": {
+      "command": "npx",
+      "args": ["-y", "@meta-quest/metavr", "mcp", "server"]
+    }
+  }
+}
