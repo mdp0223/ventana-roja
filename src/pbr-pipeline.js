@@ -13,7 +13,8 @@ const HDR_MAP = {
   noir_rain: './hdr/night.hdr',
   winter_war: './hdr/winter.hdr',
   arctic: './hdr/winter.hdr',
-  desert: './hdr/desert.hdr'
+  desert: './hdr/desert.hdr',
+  balkans_war: './hdr/day.hdr'
 };
 
 const ENV_INTENSITY = {
@@ -23,16 +24,17 @@ const ENV_INTENSITY = {
   noir_rain: 0.52,
   winter_war: 0.88,
   arctic: 0.92,
-  desert: 0.95
+  desert: 0.95,
+  balkans_war: 0.90
 };
 
 const FACTION_TINTS = {
-  modern: new THREE.Color(0x8c9684),
-  wehrmacht: new THREE.Color(0x9ca49b),
-  red_army: new THREE.Color(0xa69474),
-  insurgent: new THREE.Color(0xc2ac86),
-  syndicate: new THREE.Color(0x454a56),
-  ace: new THREE.Color(0xd2dce4)
+  modern: new THREE.Color(0x9ca892),
+  wehrmacht: new THREE.Color(0xa6b0a6),
+  red_army: new THREE.Color(0xb8a07a),
+  insurgent: new THREE.Color(0xd2ba92),
+  syndicate: new THREE.Color(0x5d6578),
+  ace: new THREE.Color(0xe2ecf5)
 };
 
 const HORIZON_FALLBACK = {
@@ -42,7 +44,8 @@ const HORIZON_FALLBACK = {
   noir_rain: 0x171b22,
   winter_war: 0x9aa5ad,
   arctic: 0x98aab8,
-  desert: 0xc29e74
+  desert: 0xc29e74,
+  balkans_war: 0xb8b2a6
 };
 
 function readHdrChannel(data, isHalf, idx) {
@@ -526,6 +529,7 @@ export function createPbrPipeline(renderer, scene) {
     const key = `${kind}:${faction}:${isAce ? 'ace' : 'std'}:${baseMat.name || 'm'}`;
     if (charMatCache.has(key)) return charMatCache.get(key);
     const m = baseMat.clone();
+    m.envMapIntensity = 1.25;
     if (kind === 'enemy') {
       const tint = isAce ? FACTION_TINTS.ace : (FACTION_TINTS[faction] || FACTION_TINTS.modern);
       m.color.copy(tint);

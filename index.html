@@ -101,10 +101,10 @@ p{text-wrap:pretty}
 
 .maps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .weapons-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 @container menu-sheet (inline-size < 430px){
   .maps-grid,.weapons-grid{grid-template-columns:1fr}
-  .levels{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .levels{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 .chip{
@@ -177,7 +177,8 @@ p{text-wrap:pretty}
   padding-right:max(16px,env(safe-area-inset-right,0px));
   font-size:13px;letter-spacing:.06em;text-shadow:0 1px 4px rgba(0,0,0,.95);font-variant-numeric:tabular-nums;
 }
-#hud .r{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px;padding-top:42px}
+#hud > div:first-child{padding-top:44px}
+#hud .r{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 #hud .hud-links{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;pointer-events:auto;max-width:min(420px,52vw)}
 #hud .hud-link{
   display:inline-flex;align-items:center;text-decoration:none;color:var(--brass);background:rgba(8,11,17,.72);
@@ -232,6 +233,12 @@ body.in-play #perfBadge{top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0
 #scope svg{position:absolute;left:50%;top:50%;width:86vmin;height:86vmin;transform:translate(-50%,-50%)}
 
 #hurt{position:fixed;z-index:7;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 30%,rgba(200,30,20,.78) 100%)}
+#slowmo{position:fixed;z-index:6;inset:0;pointer-events:none;opacity:0;transition:opacity .16s ease;background:radial-gradient(circle at 50% 50%,transparent 48%,rgba(120,190,255,.22) 100%)}
+#slowmo.on{opacity:1}
+.medals-row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.medal-pill{border:1px solid rgba(217,179,106,.75);background:rgba(217,179,106,.14);color:var(--ink);padding:5px 8px;font:600 11px/1.2 var(--mono);border-radius:2px;display:inline-flex;align-items:center;gap:5px}
+.medal-pill.off{opacity:.42;border-color:var(--line);background:rgba(255,255,255,.02);color:var(--dim)}
+.chip-medals{font-size:11px;letter-spacing:.04em;color:var(--brass);min-height:14px}
 #threat{
   position:fixed;z-index:7;inset:0;pointer-events:none;
   --tl:0;--tc:0;--tr:0;
@@ -309,13 +316,22 @@ body.in-play #perfBadge{top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0
   color:var(--dim);border:1px solid var(--line);cursor:pointer;
 }
 body.in-play #mute{display:none}
+#topLeftBar{
+  position:fixed;z-index:23;top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));
+  display:inline-flex;align-items:center;gap:8px;pointer-events:none;
+}
+#topLeftBar[hidden]{display:none}
 #helpFab{
-  position:fixed;z-index:23;top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));
-  display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:2px;
+  pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:2px;
   background:#0b111b;color:var(--brass);border:1.5px solid var(--brass);
   box-shadow:0 4px 16px rgba(0,0,0,.65);font:600 12px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;cursor:pointer;
 }
 #helpFab:hover{background:#182233;color:#fff;border-color:#fff}
+#enemyPill{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:2px;
+  background:rgba(8,12,20,.92);color:var(--ink);border:1px solid var(--line);border-left:3px solid var(--signal);
+  font:600 11.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;pointer-events:none;font-variant-numeric:tabular-nums;
+}
 dialog:modal{overscroll-behavior:contain}
 dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7,12,.82);backdrop-filter:blur(3px)}
 #helpDialog{
@@ -483,7 +499,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
           <label>Temperatura luz (<span id="tempVal">0.0</span>)
             <input id="tempSlider" type="range" min="-1.0" max="1.0" step="0.1" value="0.0">
           </label>
-          <label>Giro cámara Stick Der. (<span id="vrTurnVal">1.0×</span>)
+          <label>Velocidad giro vista (<span id="vrTurnVal">1.0×</span>)
             <input id="vrTurnSlider" type="range" min="0.5" max="3.0" step="0.1" value="1.0">
           </label>
           <div class="q3-checks">
@@ -500,7 +516,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
         <div class="ctrls" style="border:0;padding:0">
           <div>
             <h2>Controles Meta Quest 3</h2>
-            <p><b>Vista limpia por defecto:</b> el HUD arranca oculto. Arriba a la derecha siempre tenés <b>❓ AYUDA</b>: disparale con el gatillo (sin gastar balas) para ver controles, objetivo y mostrar/ocultar el HUD. <b>Stick izq.:</b> moverte · <b>Stick der.:</b> rotar vista (costados y arriba/abajo para jugar sentado) · <b>Grip der. + Stick der. ↑↓:</b> zoom en mira · <b>2 manos cerca:</b> estabilización · <b>X o 2 Grip:</b> subir · <b>A:</b> recargar · <b>B:</b> arma · <b>Clic stick:</b> señuelo · <b>Y:</b> ayuda/pausa.</p>
+            <p><b>Vista limpia por defecto:</b> el HUD arranca oculto. Arriba a la izquierda siempre tenés <b>❓ AYUDA</b> (se oculta al usar la mira): disparale con el gatillo sin gastar balas para ver controles, objetivo y ajustar el giro o el HUD. <b>Stick izq.:</b> moverte · <b>Stick der.:</b> rotar vista (costados y arriba/abajo para jugar sentado) · <b>Grip der. + Stick der. ↑↓:</b> zoom en mira · <b>2 manos cerca:</b> estabilización · <b>X o 2 Grip:</b> subir · <b>A:</b> recargar · <b>B:</b> arma · <b>Clic stick:</b> señuelo · <b>Y:</b> ayuda/pausa.</p>
           </div>
           <div>
             <h2>Controles en Pantalla</h2>
@@ -551,6 +567,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
   <svg id="scopeSvg" aria-hidden="true" viewBox="0 0 200 200"></svg>
 </div>
 <div id="threat"></div>
+<div id="slowmo"></div>
 <div id="hurt"></div>
 <div id="radio" role="status" aria-live="polite"><div id="radioWho"></div><div id="radioTxt"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -574,7 +591,10 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
   </div>
 </div>
 
-<button id="helpFab" type="button" aria-haspopup="dialog" aria-controls="helpDialog" hidden><span aria-hidden="true">❓</span> AYUDA</button>
+<div id="topLeftBar" hidden>
+  <button id="helpFab" type="button" aria-haspopup="dialog" aria-controls="helpDialog"><span aria-hidden="true">❓</span> AYUDA</button>
+  <div id="enemyPill" role="status" aria-live="polite"></div>
+</div>
 
 <dialog id="helpDialog" closedby="any" aria-labelledby="helpDialogTitle">
   <div class="help-in">
@@ -590,16 +610,16 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
       <section class="help-card">
         <h2>🎯 Qué hacer (Misión)</h2>
         <ul>
-          <li>Buscá el <b>destello rojo</b> en las ventanas de los edificios: son francotiradores apuntándote.</li>
-          <li><b>¡No dispares a civiles!</b> Son siluetas claras desarmadas sin brillo rojo (restan 1 vida).</li>
-          <li><b>Cubrite de verdad</b> tras muros, pilares o bloques: agacharse al descubierto no frena balas. Usá troneras bajas cuerpo a tierra y espiá con los <b>espejos tácticos</b>.</li>
+          <li>Buscá el <b>destello</b> en ventanas y calle: <b style="color:#ff6f5c">rojo</b> (francotirador), <b style="color:#46e6ff">cian</b> (🔭 observador que acelera la puntería de su edificio) y <b style="color:#ffb35c">ámbar</b> (🔥 ametrallador de supresión).</li>
+          <li><b>¡No dispares a civiles!</b> Son siluetas claras desarmadas sin brillo (restan 1 vida).</li>
+          <li><b>Cubrite de verdad</b> tras muros, pilares o bloques: agacharse al descubierto no frena balas. Los <b>cristales</b> estallan al primer disparo, las marcas muestran dónde pegó tu tiro y al completar la ronda ganás <b>medallas</b>.</li>
         </ul>
       </section>
 
       <section class="help-card">
         <h2>🥽 Controles Meta Quest 3 (1 o 2 manos)</h2>
         <ul>
-          <li><b>Gatillo:</b> disparar (disparale arriba a <b>❓ AYUDA</b> sin gastar balas para abrir o cerrar esta guía).</li>
+          <li><b>Gatillo:</b> disparar (disparale arriba a la izquierda a <b>❓ AYUDA</b> sin gastar balas para abrir o cerrar esta guía).</li>
           <li><b>Vista sentada y zoom:</b> <b>Stick der.</b> rota la vista (costados y arriba/abajo) · <b>Grip der. + Stick der. ↑↓</b> regula el zoom · <b>2 manos cerca</b> estabiliza el pulso.</li>
           <li><b>Moverse y subir:</b> <b>Stick izq.</b> desplaza sin girar · <b>[X]</b> (o clic de stick cerca) o <b>impulso con 2 Grip</b> sube escaleras/bloques.</li>
           <li><b>Acciones:</b> <b>[A]</b> recargar · <b>[B]</b> cambiar arma · <b>[Clic stick]</b> casco señuelo · <b>[Y]</b> pausa/ayuda.</li>
@@ -621,7 +641,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
       <button id="helpToggleHudBtn" class="btn sm" type="button">👁️ HUD: Oculto (Mostrar · H)</button>
       <button id="helpTogglePerfBtn" class="btn sm" type="button">📊 FPS: Oculto (P)</button>
       <button id="helpToggleHintsBtn" class="btn sm" type="button">💡 Mini ayudas (i): Sí</button>
-      <button id="helpTurnBtn" class="btn sm" type="button">🔄 Giro Stick: 1.0×</button>
+      <button id="helpTurnBtn" class="btn sm" type="button">🔄 Giro vista: 1.0×</button>
       <button id="helpCycleWeaponBtn" class="btn sm" type="button">🔫 Cambiar arma (Q)</button>
       <button id="helpToggleMusicBtn" class="btn sm" type="button">🔊 Música: Sí (M)</button>
       <button id="helpExitMenuBtn" class="btn sm" type="button">🚪 Menú principal</button>

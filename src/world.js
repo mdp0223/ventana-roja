@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dequantizeGeometry } from './pbr-pipeline.js';
+import {
+  createToonGradientMap,
+  makeToonMat,
+  createComicMaterialLibrary,
+  paintIllustratedSky,
+  createIllustratedFacadeSystem,
+  createStylizedVehicleGeometry,
+  buildMissionLandscapeAndStreets,
+  makeHighwaySignMaterial
+} from './stylized-art.js';
 
 export const BASE = -38;
 const D2R = Math.PI / 180;
@@ -19,12 +29,26 @@ export const pick = (arr, rng = Math.random) => arr[Math.floor(rng() * arr.lengt
 
 export const MAPS = [
   {
+    id: 'mirador',
+    icon: '🪟',
+    name: 'Edificio Mirador',
+    short: 'Nivel 1 · Frente único: tus ventanas, calle y edificios',
+    desc: 'Segundo piso interior con múltiples ventanas hacia una sola avenida frontal (espalda y costados cubiertos, sin peligro 360°). Enemigos en la calle y en los edificios de enfrente.',
+    bounds: { minX: -9.2, maxX: 9.2, minZ: -2.0, maxZ: 7.4 },
+    spawn: { x: 0.0, y: 0, z: 4.8, yaw: 0 },
+    groundY: -4.8,
+    archStyle: 'downtown',
+    cityPreset: 'avenue_front',
+    frontOnly: true,
+    noTraffic: true
+  },
+  {
     id: 'terraza',
     icon: '🏢',
     name: 'Terraza Central',
     short: 'Balcón 2.º piso · Avenida urbana',
-    desc: 'Balcón bajo sobre avenida con tránsito en vivo, caseta de escalera cubierta al iniciar, torre lateral (+2.4 m) y troneras.',
-    bounds: { minX: -7.4, maxX: 7.4, minZ: -2.05, maxZ: 9.2 },
+    desc: 'Balcón amplio sobre avenida con tránsito en vivo, caseta de escalera cubierta, doble plataforma elevada (+2.4 m / +1.9 m), nido oeste y troneras.',
+    bounds: { minX: -9.0, maxX: 9.0, minZ: -2.05, maxZ: 10.2 },
     spawn: { x: 4.8, y: 0, z: 4.85, yaw: 1.24 },
     groundY: -7.5,
     archStyle: 'downtown',
@@ -35,8 +59,8 @@ export const MAPS = [
     icon: '🏗️',
     name: 'Obra en Altura',
     short: 'Obrador · Grúas torre y esqueletos',
-    desc: 'Primer piso en obra frente a grúas torre y edificios en hormigón armado. Arrancás a cubierto en el núcleo de ascensor.',
-    bounds: { minX: -7.8, maxX: 7.8, minZ: -2.05, maxZ: 9.4 },
+    desc: 'Primer piso en obra frente a grúas torre y edificios en hormigón armado, con doble andamio en altura (+2.8 m / +1.95 m) y núcleo de ascensor cubierto.',
+    bounds: { minX: -9.4, maxX: 9.4, minZ: -2.05, maxZ: 10.4 },
     spawn: { x: 5.0, y: 0, z: 5.45, yaw: 1.24 },
     groundY: -4.2,
     archStyle: 'construction',
@@ -47,8 +71,8 @@ export const MAPS = [
     icon: '⚓',
     name: 'Puerto y Fábrica',
     short: 'Muelle bajo · Fábrica, chimeneas y grúas',
-    desc: 'Muelle al ras del canal frente al complejo fabril de ladrillo y chapa con chimeneas altas, silos y grúas portuarias.',
-    bounds: { minX: -8.2, maxX: 8.2, minZ: -2.05, maxZ: 9.4 },
+    desc: 'Muelle al ras del canal frente al complejo fabril de ladrillo y chapa con chimeneas altas, silos, pasarela elevada y tiradores en muelle opuesto.',
+    bounds: { minX: -9.8, maxX: 9.8, minZ: -2.05, maxZ: 10.4 },
     spawn: { x: -5.2, y: 0, z: 6.25, yaw: -1.24 },
     groundY: -1.8,
     archStyle: 'industrial',
@@ -60,12 +84,25 @@ export const MAPS = [
     icon: '🌉',
     name: 'Autopista Cortada',
     short: 'Viaducto roto · Pórticos y galpones',
-    desc: 'Puente vial colapsado frente a la continuación de la autopista elevada, pórticos verdes y galpones industriales laterales.',
-    bounds: { minX: -8.0, maxX: 8.0, minZ: -2.05, maxZ: 9.4 },
+    desc: 'Puente vial colapsado frente a la continuación de la autopista elevada, pórtico de hierro, puesto alto oeste (+2.1 m) y galpones laterales.',
+    bounds: { minX: -9.6, maxX: 9.6, minZ: -2.05, maxZ: 10.4 },
     spawn: { x: -4.9, y: 0, z: 6.85, yaw: -1.24 },
     groundY: -6.0,
     archStyle: 'viaduct',
     cityPreset: 'viaduct'
+  },
+  {
+    id: 'mostar',
+    icon: '🕌',
+    name: 'Mostar 1993',
+    short: 'Puente Viejo · Río Neretva, mezquitas y ruinas',
+    desc: 'Puesto de piedra caliza sobre el río Neretva frente al Stari Most, las torres Tara y Halebija, mezquitas con minaretes y edificios dañados por la guerra.',
+    bounds: { minX: -9.4, maxX: 9.4, minZ: -2.05, maxZ: 9.8 },
+    spawn: { x: 0.0, y: 0, z: 5.4, yaw: 0.0 },
+    groundY: -10.5,
+    archStyle: 'mostar',
+    cityPreset: 'mostar_bridge',
+    noTraffic: true
   }
 ];
 
@@ -87,7 +124,7 @@ export const SKIES = {
     stars: false, discColor: '#fffbe8', discSize: 38, streetLights: false, weather: 'none', archTheme: 'urban'
   },
   dusk: {
-    top: '#1d2542', mid: '#6f485d', bot: '#eb8852', fog: '#8d6462', fogNear: 75, fogFar: 410,
+    top: '#1d2542', mid: '#6f485d', bot: '#eb8852', fog: '#8d6462', fogNear: 75, fogFar: 410, skyTone: 'dusk',
     wall: ['#8f7368', '#7d5347', '#586678', '#7a706c', '#6e544b', '#9b7d6b'],
     win: '#1d1c26', lit: '#ffcb7d', litP: 0.22, emissiveI: 0.65,
     sunI: 1.95, sunC: '#ff9452', sunPos: [-130, 46, -60], envI: 0.78,
@@ -133,122 +170,19 @@ export const SKIES = {
     sunI: 0.82, sunC: '#9cc4ff', sunPos: [80, 120, -45], envI: 0.52,
     roof: '#151922', groundTint: '#808ca0', interior: '#ffd480',
     stars: false, discColor: '#9ec4ff', discSize: 22, streetLights: true, weather: 'rain', lightning: true, archTheme: 'noir'
+  },
+  balkans_war: {
+    top: '#38628c', mid: '#7f9cb5', bot: '#d8ccb8', fog: '#b8b2a6', fogNear: 78, fogFar: 460,
+    wall: ['#d4cbb8', '#c6ba9f', '#a68d76', '#b8afa0', '#8c6d5a', '#cec5b4'],
+    win: '#1c2026', lit: '#ffd796', litP: 0.08, emissiveI: 0.35,
+    sunI: 2.3, sunC: '#fff0d4', sunPos: [-95, 110, 50], envI: 0.90,
+    roof: '#7a5c4b', groundFlat: true, groundColor: '#8a8579', interior: '#d8c4a0',
+    stars: false, discColor: '#fff5dd', discSize: 38, streetLights: false, weather: 'dust', archTheme: 'mostar'
   }
 };
 
-function makeHazardTex(aniso) {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 32;
-  const g = c.getContext('2d');
-  g.fillStyle = '#d9a528';
-  g.fillRect(0, 0, 128, 32);
-  g.fillStyle = '#1e2024';
-  for (let x = -32; x < 160; x += 32) {
-    g.beginPath();
-    g.moveTo(x, 0);
-    g.lineTo(x + 16, 0);
-    g.lineTo(x, 32);
-    g.lineTo(x - 16, 32);
-    g.closePath();
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = aniso;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-async function createMaterials(pbr, aniso) {
-  const [
-    deck,
-    asphaltDeck,
-    streetAsphalt,
-    concrete,
-    concreteDark,
-    brick,
-    scorchedBrick,
-    logWood,
-    snow,
-    sandstone,
-    darkMarble,
-    oliveSteel,
-    crate,
-    sandbag,
-    steel,
-    steelLight,
-    rust,
-    contRed,
-    contBlue,
-    contOlive,
-    orangeBarrier
-  ] = await Promise.all([
-    pbr.createPbrMaterial('concreto', { tile: 2.2, color: 0x9c9890, roughness: 0.92, metalness: 0.04, disableMetalMap: true, vertexColors: true }),
-    pbr.createPbrMaterial('asphalt_pbr', { tile: 2.4, color: 0xbabcc2, roughness: 0.9, metalness: 0.06, vertexColors: true }),
-    pbr.createPbrMaterial('asphalt_pbr', { tile: 14.0, color: 0xa2a6ad, roughness: 0.94, metalness: 0.04 }),
-    pbr.createPbrMaterial('concreto', { tile: 1.8, color: 0xc2beb5, roughness: 0.88, metalness: 0.05, disableMetalMap: true, vertexColors: true }),
-    pbr.createPbrMaterial('concreto', { tile: 1.8, color: 0x8a8d94, roughness: 0.88, metalness: 0.08, disableMetalMap: true, vertexColors: true }),
-    pbr.createPbrMaterial('brick_pbr', { tile: 1.6, color: 0xc9b4a8, roughness: 0.92, metalness: 0.04, vertexColors: true }),
-    pbr.createPbrMaterial('brick_pbr', { tile: 1.6, color: 0x70635d, roughness: 0.95, metalness: 0.04, vertexColors: true }),
-    pbr.createPbrMaterial('madera', { tile: 1.0, color: 0x9b7a58, roughness: 0.88, metalness: 0.04, disableMetalMap: true, vertexColors: true }),
-    pbr.createPbrMaterial('snow_asphalt_pbr', { tile: 2.6, color: 0xe6edf4, roughness: 0.76, metalness: 0.05, vertexColors: true }),
-    pbr.createPbrMaterial('sand_pbr', { tile: 2.2, color: 0xd4b98d, roughness: 0.92, metalness: 0.04, vertexColors: true }),
-    pbr.createPbrMaterial('revoque', { tile: 2.0, color: 0x222834, roughness: 0.28, metalness: 0.22, disableMetalMap: true, vertexColors: true }),
-    pbr.createPbrMaterial('metal_pintado', { tile: 0.8, color: 0x45543a, roughness: 0.62, metalness: 0.45, vertexColors: true }),
-    pbr.createPbrMaterial('madera', { tile: 0.9, color: 0xb89668, roughness: 0.82, metalness: 0.08, disableMetalMap: true, vertexColors: true }),
-    pbr.createPbrMaterial('revoque', { tile: 0.8, color: 0x9c8b6d, roughness: 0.94, metalness: 0.02, disableMetalMap: true, vertexColors: true }),
-    pbr.createPbrMaterial('metal_crudo', { tile: 0.7, color: 0x5c6470, roughness: 0.46, metalness: 0.82, vertexColors: true }),
-    pbr.createPbrMaterial('metal_crudo', { tile: 0.7, color: 0x9da5b0, roughness: 0.38, metalness: 0.85, vertexColors: true }),
-    pbr.createPbrMaterial('oxido', { tile: 0.6, color: 0x8f563c, roughness: 0.8, metalness: 0.38, vertexColors: true }),
-    pbr.createPbrMaterial('corrugated_pbr', { tile: 1.4, color: 0xa63a2e, roughness: 0.56, metalness: 0.42, vertexColors: true }),
-    pbr.createPbrMaterial('corrugated_pbr', { tile: 1.4, color: 0x2a5a82, roughness: 0.56, metalness: 0.42, vertexColors: true }),
-    pbr.createPbrMaterial('corrugated_pbr', { tile: 1.4, color: 0x506240, roughness: 0.58, metalness: 0.38, vertexColors: true }),
-    pbr.createPbrMaterial('plastico', { tile: 0.8, color: 0xd95f26, roughness: 0.65, metalness: 0.08, disableMetalMap: true, vertexColors: true })
-  ]);
-
-  const hazardTex = makeHazardTex(aniso);
-
-  return {
-    deck,
-    asphaltDeck,
-    streetAsphalt,
-    concrete,
-    concreteDark,
-    brick,
-    scorchedBrick,
-    logWood,
-    snow,
-    sandstone,
-    darkMarble,
-    oliveSteel,
-    crate,
-    sandbag,
-    steel,
-    steelLight,
-    rust,
-    contRed,
-    contBlue,
-    contOlive,
-    orangeBarrier,
-    brass: new THREE.MeshStandardMaterial({ color: 0xe0b65c, roughness: 0.34, metalness: 0.78 }),
-    neonCyan: new THREE.MeshBasicMaterial({ color: 0x5df2ff, fog: false }),
-    neonMagenta: new THREE.MeshBasicMaterial({ color: 0xff4c91, fog: false }),
-    hazard: new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.58, metalness: 0.2, vertexColors: true }),
-    vanBody: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.46, metalness: 0.32, vertexColors: true }),
-    vanGlass: new THREE.MeshStandardMaterial({ color: 0x1c2836, roughness: 0.14, metalness: 0.82 }),
-    tire: new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.92, metalness: 0.05 }),
-    water: new THREE.MeshStandardMaterial({
-      color: 0x13283c,
-      roughness: 0.16,
-      metalness: 0.78,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -2
-    }),
-    mirrorFrame: new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.42, metalness: 0.65 }),
-    colliderHit: new THREE.MeshBasicMaterial({ visible: false })
-  };
+async function createMaterials(pbr, aniso, toonGrad) {
+  return createComicMaterialLibrary(aniso, toonGrad);
 }
 
 function makeContactShadowTex(aniso) {
@@ -293,10 +227,17 @@ function createCharacterAssets(aniso = 2) {
   const charShadow = new THREE.PlaneGeometry(0.86, 0.86);
   charShadow.rotateX(-Math.PI / 2);
 
+  const binocTube = new THREE.CylinderGeometry(0.036, 0.044, 0.19, 8);
+  binocTube.rotateX(Math.PI / 2);
+
   const G = {
     winBack: new THREE.PlaneGeometry(1.90, 2.22),
     winFrameMerged,
     winSash: new THREE.PlaneGeometry(1.90, 0.44),
+    winPane: new THREE.PlaneGeometry(1.88, 1.85),
+    binocBody: new THREE.BoxGeometry(0.24, 0.09, 0.16),
+    binocTube,
+    mgDrum: new THREE.CylinderGeometry(0.085, 0.085, 0.11, 10),
     mrFrame: new THREE.PlaneGeometry(2.44, 2.95),
     helmet: new THREE.SphereGeometry(0.198, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6),
     decoyStick: new THREE.CylinderGeometry(0.022, 0.024, 1.45, 6),
@@ -371,22 +312,33 @@ function createCharacterAssets(aniso = 2) {
   return { G, M };
 }
 
-function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern', pbr = null) {
+function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern', pbr = null, opts = {}) {
   const { G, M } = assets;
-  const back = new THREE.Mesh(G.winBack, M.interior);
-  back.position.z = -0.34;
-  root.add(back);
+  const isStreet = !!opts.isStreet;
+  const role = opts.role || 'sniper';
 
-  if (!isMR) {
-    const frame = new THREE.Mesh(G.winFrameMerged, M.winTrim);
-    const sash = new THREE.Mesh(G.winSash, M.winGlass);
-    sash.position.set(0, 0.90, 0.24);
-    sash.renderOrder = 2;
-    root.add(frame, sash);
+  let frameMesh = null;
+  let glassPane = null;
+  if (!isStreet && !opts.hasPrebuiltWindow) {
+    const back = new THREE.Mesh(G.winBack, M.interior);
+    back.position.z = -0.34;
+    root.add(back);
+
+    if (!isMR) {
+      frameMesh = new THREE.Mesh(G.winFrameMerged, M.winTrim);
+      frameMesh.userData.isWindowFrame = true;
+      glassPane = new THREE.Mesh(G.winPane, M.winGlass);
+      glassPane.position.set(0, -0.02, 0.25);
+      glassPane.renderOrder = 2;
+      glassPane.userData.breakableGlass = true;
+      glassPane.userData.broken = false;
+      glassPane.userData.glassOrigin = 'enemy_window';
+      root.add(frameMesh, glassPane);
+    }
   }
 
   const fig = new THREE.Group();
-  fig.position.set((Math.random() - 0.5) * 0.34, -1.10, 0.18);
+  fig.position.set((Math.random() - 0.5) * (isStreet ? 0.22 : 0.34), isStreet ? -0.58 : -1.10, isStreet ? 0.08 : 0.18);
   fig.scale.set(1, 0.35, 1);
   root.add(fig);
 
@@ -402,7 +354,7 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
     const ht = new THREE.Mesh(G.hHead, M.hit);
     ht.position.y = 1.15;
     fig.add(stick, helm, hh, ht);
-    return { fig, ht, hh, gun: null, glint: null, arm: null, mixer: null, rootLock: null };
+    return { fig, ht, hh, gun: null, glint: null, arm: null, mixer: null, rootLock: null, glassPane, frameMesh };
   }
 
   const isE = type === 'enemy' || type === 'ace';
@@ -432,32 +384,48 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
 
   if (isE) {
     gun = new THREE.Group();
-    if (charAnchors?.grip) gun.position.copy(charAnchors.grip.position);
-    else gun.position.set(-0.08, 1.30, 0.24);
-    if (pbr) {
-      const wModel = pbr.instantiateWeaponSync(faction === 'wehrmacht' ? 'mosin' : 'sniper');
-      wModel.rotation.y = Math.PI; // flip so -Z barrel points +Z outward from window
-      wModel.scale.set(1.45, 1.45, 1.28);
-      wModel.traverse((o) => {
-        if (o.isMesh && o.material && !Array.isArray(o.material)) {
-          o.material = o.material.clone();
-          o.material.color.setHex(faction === 'wehrmacht' ? 0x6b4b32 : 0x22262b);
-          o.material.metalness = 0.55;
-          o.material.roughness = 0.42;
-        }
-      });
-      gun.add(wModel);
-    }
-    if (faction === 'syndicate') {
-      const lsr = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 34, 4), M.laserRed);
-      lsr.rotation.x = Math.PI / 2;
-      lsr.position.set(0, 0.02, 17.5);
-      gun.add(lsr);
+    if (role === 'spotter') {
+      gun.position.set(0, 1.46, 0.22);
+      const bBody = new THREE.Mesh(G.binocBody, M.winTrim);
+      const tL = new THREE.Mesh(G.binocTube, M.winTrim);
+      tL.position.set(-0.06, 0, 0.08);
+      const tR = new THREE.Mesh(G.binocTube, M.winTrim);
+      tR.position.set(0.06, 0, 0.08);
+      gun.add(bBody, tL, tR);
+    } else {
+      if (charAnchors?.grip) gun.position.copy(charAnchors.grip.position);
+      else gun.position.set(-0.08, 1.30, 0.24);
+      if (pbr) {
+        const wId = role === 'suppressor' ? 'lmg' : (faction === 'wehrmacht' ? 'mosin' : 'sniper');
+        const wModel = pbr.instantiateWeaponSync(wId);
+        wModel.rotation.y = Math.PI; // flip so -Z barrel points +Z outward from window
+        wModel.scale.set(1.45, 1.45, 1.28);
+        wModel.traverse((o) => {
+          if (o.isMesh && o.material && !Array.isArray(o.material)) {
+            o.material = o.material.clone();
+            o.material.color.setHex(role === 'suppressor' ? 0x2c3036 : (faction === 'wehrmacht' ? 0x6b4b32 : 0x22262b));
+            o.material.metalness = 0.55;
+            o.material.roughness = 0.42;
+          }
+        });
+        gun.add(wModel);
+      }
+      if (role === 'suppressor') {
+        const drum = new THREE.Mesh(G.mgDrum, M.winTrim);
+        drum.position.set(0, -0.06, 0.22);
+        gun.add(drum);
+      }
+      if (faction === 'syndicate') {
+        const lsr = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 34, 4), M.laserRed);
+        lsr.rotation.x = Math.PI / 2;
+        lsr.position.set(0, 0.02, 17.5);
+        gun.add(lsr);
+      }
     }
     fig.add(gun);
 
-    const glintColor = isAce ? 0xcce8ff : 0xff3b2a;
-    const glintSize = isAce ? 1.85 : 2.6;
+    const glintColor = isAce ? 0xcce8ff : role === 'spotter' ? 0x46e6ff : role === 'suppressor' ? 0xff9426 : 0xff3b2a;
+    const glintSize = isAce ? 1.85 : role === 'spotter' ? 2.2 : role === 'suppressor' ? 2.85 : 2.6;
     const glintMat = new THREE.SpriteMaterial({
       map: glowTex,
       color: glintColor,
@@ -468,241 +436,13 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
     });
     glint = new THREE.Sprite(glintMat);
     glint.scale.set(glintSize, glintSize, 1);
-    glint.position.set(0, 0.09, 0.58);
+    glint.position.set(0, role === 'spotter' ? 0.02 : 0.09, role === 'spotter' ? 0.22 : 0.58);
     glint.renderOrder = 3;
     glint.visible = false;
     gun.add(glint);
   }
 
-  return { fig, ht, hh, gun, glint, arm: null, mixer, rootLock };
-}
-
-/* ---------------- Sistema de fachadas PBR compartidas ---------------- */
-function createFacadeSystem(aniso, brickSet) {
-  const N = 6;
-  const albCanv = Array.from({ length: N }, () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    return c;
-  });
-  const emiCanv = Array.from({ length: N }, () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    return c;
-  });
-  const albBase = albCanv.map((c) => {
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = aniso;
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  });
-  const emiBase = emiCanv.map((c) => {
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = aniso;
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  });
-
-  const normClone = brickSet ? brickSet.normal.clone() : null;
-  if (normClone) {
-    normClone.repeat.set(3, 3);
-    normClone.needsUpdate = false;
-  }
-
-  const sharedMats = Array.from({ length: N }, (_, i) => {
-    return new THREE.MeshStandardMaterial({
-      map: albBase[i],
-      emissive: 0xffffff,
-      emissiveMap: emiBase[i],
-      emissiveIntensity: 0.3,
-      normalMap: normClone,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      aoMap: brickSet?.orm || null,
-      aoMapIntensity: 0.5,
-      vertexColors: true,
-      roughness: i === 2 ? 0.34 : 0.86,
-      metalness: i === 2 ? 0.45 : 0.06
-    });
-  });
-
-  function paint(p, rng, archStyle = '') {
-    const theme = p.archTheme || 'urban';
-    const indWalls = ['#7d4438', '#4f575e', '#8c5242', '#3d454d', '#6e493d', '#5d656d'];
-    const conWalls = ['#9a9892', '#82858a', '#aba69c', '#74787e', '#8e8a82', '#95999e'];
-    const viaWalls = ['#7a828a', '#8c6d58', '#5c6670', '#969288', '#68717a', '#877d72'];
-    for (let i = 0; i < N; i++) {
-      const g = albCanv[i].getContext('2d');
-      const ge = emiCanv[i].getContext('2d');
-      const W = 512;
-      const H = 512;
-      const cell = 64;
-      const wallPalette =
-        theme !== 'urban'
-          ? p.wall
-          : archStyle === 'industrial'
-            ? indWalls
-            : archStyle === 'construction'
-              ? conWalls
-              : archStyle === 'viaduct'
-                ? viaWalls
-                : p.wall;
-      g.fillStyle = wallPalette[i % wallPalette.length];
-      g.fillRect(0, 0, W, H);
-      ge.fillStyle = '#000000';
-      ge.fillRect(0, 0, W, H);
-
-      for (let n = 0; n < 2200; n++) {
-        const alpha = i === 2 && theme === 'urban' && !archStyle ? 0.04 : 0.1;
-        g.fillStyle = rng() < 0.5 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha * 0.7})`;
-        g.fillRect(rng() * W, rng() * H, 2 + rng() * 3, 2);
-      }
-
-      if (theme === 'arctic') {
-        g.fillStyle = 'rgba(28,18,10,0.28)';
-        for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 3);
-      } else if (archStyle === 'industrial' && i % 2 === 1) {
-        // Vertical corrugated iron ribs on factory halls
-        for (let x = 0; x < W; x += 8) {
-          g.fillStyle = x % 16 === 0 ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.08)';
-          g.fillRect(x, 0, 4, H);
-        }
-        g.fillStyle = '#c89228';
-        g.fillRect(0, H - 14, W, 8);
-      } else if (archStyle === 'construction') {
-        for (let r = 0; r < 8; r++) {
-          const y = r * cell;
-          g.fillStyle = 'rgba(0,0,0,0.34)';
-          g.fillRect(0, y + cell - 9, W, 9);
-          if (r % 2 === 0) {
-            g.fillStyle = '#d95f26';
-            g.fillRect(0, y + cell - 15, W, 5);
-          }
-        }
-      } else {
-        for (let r = 0; r < 8; r++) {
-          const y = r * cell;
-          g.fillStyle = 'rgba(0,0,0,0.24)';
-          g.fillRect(0, y + cell - 6, W, 6);
-          g.fillStyle = 'rgba(255,255,255,0.07)';
-          g.fillRect(0, y, W, 3);
-        }
-      }
-
-      if (theme === 'noir' && i % 2 === 0) {
-        const neonC = i === 0 ? '#3df2ff' : i === 2 ? '#ff4796' : '#ffb94d';
-        g.fillStyle = neonC;
-        g.fillRect(10, 24, 8, H - 48);
-        ge.fillStyle = neonC;
-        ge.fillRect(10, 24, 8, H - 48);
-      }
-
-      for (let r = 0; r < 8; r++) {
-        for (let cx = 0; cx < 8; cx++) {
-          const x = cx * cell + 11;
-          const y = r * cell + 9;
-          const ww = 42;
-          const wh = 44;
-          const isLit = rng() < p.litP;
-          g.fillStyle = 'rgba(0,0,0,0.45)';
-          g.fillRect(x - 3, y - 3, ww + 6, wh + 6);
-
-          if (isLit) {
-            const warm =
-              theme === 'noir'
-                ? rng() < 0.45 ? '#5de8ff' : rng() < 0.7 ? '#ff69a8' : '#ffd27d'
-                : rng() < 0.78 ? p.lit : '#cde4ff';
-            const gr = g.createLinearGradient(x, y, x, y + wh);
-            gr.addColorStop(0, warm);
-            gr.addColorStop(1, '#6e5234');
-            g.fillStyle = gr;
-            g.fillRect(x, y, ww, wh);
-            ge.fillStyle = warm;
-            ge.fillRect(x + 2, y + 2, ww - 4, wh - 4);
-          } else {
-            const gr = g.createLinearGradient(x, y, x + ww * 0.5, y + wh);
-            gr.addColorStop(0, theme === 'stalingrad' ? '#252629' : '#364859');
-            gr.addColorStop(0.5, p.win);
-            gr.addColorStop(1, '#0d1118');
-            g.fillStyle = gr;
-            g.fillRect(x, y, ww, wh);
-          }
-
-          if (theme === 'stalingrad') {
-            if (rng() < 0.45) {
-              const grS = g.createLinearGradient(x, y - 16, x, y + 8);
-              grS.addColorStop(0, 'rgba(12,10,10,0)');
-              grS.addColorStop(1, 'rgba(12,10,10,0.68)');
-              g.fillStyle = grS;
-              g.fillRect(x - 4, y - 14, ww + 8, 22);
-            }
-            if (rng() < 0.55) {
-              g.fillStyle = '#dce5ee';
-              g.fillRect(x - 4, y + wh, ww + 8, 5);
-            }
-            if (rng() < 0.6) {
-              g.fillStyle = '#24201e';
-              g.fillRect(x + ww / 2 - 1.5, y, 2.5, wh * 0.65);
-            }
-          } else if (theme === 'arctic') {
-            g.fillStyle = '#e5eef5';
-            g.fillRect(x - 5, y + wh, ww + 10, 6);
-            g.fillStyle = '#332417';
-            g.fillRect(x + ww / 2 - 1.5, y, 3, wh);
-            g.fillRect(x, y + wh * 0.45, ww, 2.5);
-          } else if (theme === 'desert') {
-            g.fillStyle = '#6e5235';
-            g.fillRect(x - 2, y, 6, wh);
-            g.fillRect(x + ww - 4, y, 6, wh);
-            g.fillStyle = 'rgba(235,212,175,0.4)';
-            g.fillRect(x - 4, y + wh + 1, ww + 8, 4);
-          } else {
-            if (rng() < 0.35) {
-              const ch = Math.floor((0.2 + rng() * 0.35) * wh);
-              g.fillStyle = 'rgba(25,24,28,0.45)';
-              g.fillRect(x, y, ww, ch);
-              ge.fillStyle = '#000000';
-              ge.fillRect(x, y, ww, ch);
-            }
-            g.fillStyle = i === 2 ? '#455566' : '#242220';
-            g.fillRect(x + ww / 2 - 1.5, y, 3, wh);
-            g.fillRect(x, y + wh * 0.42, ww, 2.5);
-            ge.fillStyle = '#000000';
-            ge.fillRect(x + ww / 2 - 1.5, y, 3, wh);
-            ge.fillRect(x, y + wh * 0.42, ww, 2.5);
-            g.fillStyle = 'rgba(220,214,200,0.35)';
-            g.fillRect(x - 4, y + wh + 1, ww + 8, 4);
-          }
-        }
-      }
-
-      if (theme === 'stalingrad') {
-        for (let k = 0; k < 7; k++) {
-          const bx = rng() * W;
-          const by = rng() * H;
-          const br = 12 + rng() * 24;
-          g.fillStyle = 'rgba(20,16,15,0.58)';
-          g.beginPath();
-          g.arc(bx, by, br, 0, Math.PI * 2);
-          g.fill();
-          ge.fillStyle = '#000000';
-          ge.beginPath();
-          ge.arc(bx, by, br, 0, Math.PI * 2);
-          ge.fill();
-        }
-      }
-
-      albBase[i].needsUpdate = true;
-      emiBase[i].needsUpdate = true;
-      const isGlass = i === 2 && (theme === 'urban' || theme === 'noir');
-      sharedMats[i].emissiveIntensity = p.emissiveI;
-      sharedMats[i].roughness = isGlass ? 0.32 : 0.86;
-      sharedMats[i].metalness = isGlass ? 0.48 : 0.06;
-    }
-  }
-
-  return { paint, sharedMats };
+  return { fig, ht, hh, gun, glint, arm: null, mixer, rootLock, glassPane, frameMesh };
 }
 
 function makeWorldUvBox(w, h, d, matrix) {
@@ -786,13 +526,10 @@ function buildFacadeWallGeo(w, h, d, cols, dcols, rows, matrix, tintColor = null
 /* ---------------- Mundo principal ---------------- */
 export async function createWorld(scene, renderer, glowTex, pbr) {
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const mats = await createMaterials(pbr, aniso);
-  let brickSet = null;
-  try {
-    brickSet = await pbr.loadPbrTextureSet('brick_pbr');
-  } catch {}
+  const toonGrad = createToonGradientMap();
+  const mats = await createMaterials(pbr, aniso, toonGrad);
   const charAssets = createCharacterAssets(aniso);
-  const facades = createFacadeSystem(aniso, brickSet);
+  const facades = createIllustratedFacadeSystem(aniso, toonGrad);
   const mirrorEcoMat = new THREE.MeshStandardMaterial({
     color: 0x9cb6cc,
     roughness: 0.08,
@@ -800,7 +537,10 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     envMapIntensity: 1.45
   });
 
-  // Max 1 dynamic DirectionalLight (HDRI IBL via PMREM handles ambient + bounce)
+  // Hemisphere fill + 1 dynamic DirectionalLight (ideal for clean illustrated toon + PBR weapons)
+  const hemi = new THREE.HemisphereLight(0xaad0f4, 0x5d5347, 0.72);
+  scene.add(hemi);
+
   const sun = new THREE.DirectionalLight(0xfff4df, 2.35);
   sun.position.set(-85, 130, 45);
   sun.castShadow = true;
@@ -816,12 +556,13 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   scene.add(sun);
 
   const skyCanvas = document.createElement('canvas');
-  skyCanvas.width = 4;
-  skyCanvas.height = 256;
+  skyCanvas.width = 1024;
+  skyCanvas.height = 512;
   const skyTex = new THREE.CanvasTexture(skyCanvas);
+  skyTex.wrapS = THREE.RepeatWrapping;
   skyTex.colorSpace = THREE.SRGBColorSpace;
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(950, 28, 16),
+    new THREE.SphereGeometry(950, 32, 20),
     new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })
   );
   sky.renderOrder = -2;
@@ -876,15 +617,21 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = BASE;
   scene.add(ground);
-  const groundPlainMat = new THREE.MeshStandardMaterial({ color: 0xbfc6cc, roughness: 0.94, metalness: 0.02 });
+  const groundPlainMat = makeToonMat({ gradientMap: toonGrad, color: 0xbfc6cc, vertexColors: false });
 
-  // Instanced traffic (3 draw calls total instead of 42)
+  // Stylized instanced traffic (4 draw calls total for 14 detailed low-poly cars)
   const streetTraffic = new THREE.Group();
   scene.add(streetTraffic);
   const CAR_COUNT = 14;
+  const vehGeo = createStylizedVehicleGeometry();
   const carInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1.9, 1.1, 4.1),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.55 }),
+    vehGeo.bodyGeo,
+    makeToonMat({ gradientMap: toonGrad, color: 0xffffff, vertexColors: true }),
+    CAR_COUNT
+  );
+  const carCabinInst = new THREE.InstancedMesh(
+    vehGeo.cabinGeo,
+    mats.vanGlass,
     CAR_COUNT
   );
   const headInst = new THREE.InstancedMesh(
@@ -898,13 +645,14 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     CAR_COUNT
   );
   carInst.frustumCulled = false;
+  carCabinInst.frustumCulled = false;
   headInst.frustumCulled = false;
   tailInst.frustumCulled = false;
-  streetTraffic.add(carInst, headInst, tailInst);
+  streetTraffic.add(carInst, carCabinInst, headInst, tailInst);
 
   const cars = [];
   {
-    const bodyColors = [0x303844, 0x7c8288, 0x22262c, 0x8a332b, 0xc8c4b8, 0x2c4b6e];
+    const bodyColors = [0x39587a, 0x9aa2ab, 0x2c323b, 0xb04136, 0xd8d1be, 0xc78934];
     const tmpCol = new THREE.Color();
     for (let i = 0; i < CAR_COUNT; i++) {
       const dir = i % 2 === 0 ? 1 : -1;
@@ -922,7 +670,9 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   const cityGroup = new THREE.Group();
   scene.add(cityGroup);
 
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x5d5953, roughness: 0.9, metalness: 0.05 });
+  const roofMat = makeToonMat({ gradientMap: toonGrad, color: 0x5d5953, vertexColors: false });
+  const winBackMat = new THREE.MeshBasicMaterial({ map: mats.windowInteriorTex, color: 0xffffff });
+  const curtainMat = makeToonMat({ gradientMap: toonGrad, map: mats.curtainTex, color: 0xe6dfd0, vertexColors: false, side: THREE.DoubleSide });
 
   const state = {
     currentMap: MAPS[0],
@@ -937,6 +687,12 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     tacticalMirrors: [],
     mirrorMeshes: [],
     buildings: [],
+    windowSlots: [],
+    cityGlassPanes: [],
+    ambientWindows: null,
+    searchlights: null,
+    streetSpots: [],
+    glassPanes: [],
     cityMeshes: [],
     occluders: [],
     playerDecoy: null,
@@ -962,15 +718,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   let coverOccGeos = [];
 
   function paintSky(p) {
-    const g = skyCanvas.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, p.top);
-    gr.addColorStop(0.28, p.mid);
-    gr.addColorStop(0.48, p.bot);
-    gr.addColorStop(0.54, p.fog);
-    gr.addColorStop(1, p.fog);
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 4, 256);
+    paintIllustratedSky(skyCanvas, p, state.currentMap?.id);
     skyTex.needsUpdate = true;
   }
 
@@ -981,8 +729,8 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     }
     const baseCol = new THREE.Color(p.fog);
     const hdrCol = pbr.getHorizonColor(skyKey, p.fog);
-    const blended = baseCol.clone().lerp(hdrCol, 0.45);
-    const density = THREE.MathUtils.clamp(2.1 / Math.max(120, p.fogFar || 380), 0.0022, 0.0092);
+    const blended = baseCol.clone().lerp(hdrCol, 0.35);
+    const density = THREE.MathUtils.clamp(2.0 / Math.max(120, p.fogFar || 380), 0.0020, 0.0088);
     scene.fog = new THREE.FogExp2(blended, density);
   }
 
@@ -992,6 +740,11 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     pbr.setEnvironmentExposureScale(manualExposure);
     const p = state.palette;
     sun.intensity = (p.sunI ?? 2.0) * manualExposure;
+    let hemiIntensity = ((p.envI ?? 0.85) * 0.88) * manualExposure;
+    if (state.currentMap?.id === 'mirador') {
+      hemiIntensity = Math.max(hemiIntensity, 1.12 * manualExposure);
+    }
+    hemi.intensity = hemiIntensity;
     sun.color.set(p.sunC || '#fff4df');
     if (manualTemp > 0.01) {
       sun.color.lerp(new THREE.Color(0xffcfa0), manualTemp * 0.45);
@@ -1006,6 +759,8 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     paintSky(p);
     stars.visible = !!p.stars && !state.splatActive;
     sun.position.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]);
+    hemi.color.set(p.mid || '#8db6d8');
+    hemi.groundColor.set(p.groundColor || p.roof || '#5c5347');
     setExposureAndTemp(manualExposure, manualTemp);
     pbr.applyEnvironment(skyKey).then(() => {
       if (state.skyKey === skyKey && !state.splatActive) {
@@ -1058,6 +813,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     state.walkSurfaces = [];
     state.climbables = [];
     state.hintPoints = [];
+    state.glassPanes = [];
     state.playerDecoy = null;
     staticBuckets = new Map();
     propBuckets = new Map();
@@ -1460,10 +1216,21 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     addTacticalMirror(sx + openSide * 1.66, 1.42, sz - 0.92, -0.52 * openSide);
   }
 
+  function addBreakableGlass(w, h, x, y, z, ry = 0) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), charAssets.M.winGlass);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = ry;
+    mesh.renderOrder = 2;
+    mesh.userData = { breakableGlass: true, broken: false, glassW: w, glassH: h };
+    mapGroup.add(mesh);
+    state.glassPanes.push(mesh);
+    return mesh;
+  }
+
   const mapHelpers = {
     BASE, mats, pbr, mapGroup, cityGroup, charAssets, state, makeWorldUvBox,
     addBox, addBaseSlab, addSpawnShelter, addProp, addHintPoint, addClimbCrate, addLadder, addStairs,
-    addTacticalMirror, addPlayerDecoyRig, buildFrontParapetWithMurderHoles
+    addTacticalMirror, addPlayerDecoyRig, buildFrontParapetWithMurderHoles, addBreakableGlass
   };
 
   function buildScenario(mapId) {
@@ -1486,9 +1253,73 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
 
     const frontZ = -2.15;
 
-    if (mDef.id === 'terraza') {
-      addBaseSlab(15.4, 12.2, 0.16, 3.7, 'concreteDark', 'deck');
-      buildFrontParapetWithMurderHoles(7.5, frontZ, 'concrete');
+    if (mDef.id === 'mirador') {
+      addBaseSlab(19.4, 10.4, 0.18, 2.8, 'concreteDark', 'deck');
+      state.walkSurfaces.push({ minX: -9.2, maxX: 9.2, minZ: -2.1, maxZ: 7.6, topY: 0 });
+      // Back & side solid interior walls (front-only single avenue danger, no 360°)
+      addBox(19.4, 3.6, 0.34, 0, 1.8, 7.65, 'brick');
+      addBox(0.34, 3.6, 10.0, -9.45, 1.8, 2.75, 'brick');
+      addBox(0.34, 3.6, 10.0, 9.45, 1.8, 2.75, 'brick');
+      addBox(19.6, 0.22, 10.2, 0, 3.68, 2.75, 'concreteDark', { walk: false, dynamic: true, castShadow: false });
+
+      // Interior warm ceiling fixtures & point lights so indoor walls/cover are clearly lit
+      const miradorLights = [
+        { x: -3.8, y: 3.25, z: 2.2, i: 22, d: 20, col: 0xffe9c4 },
+        { x: 3.8, y: 3.25, z: 2.2, i: 22, d: 20, col: 0xffe9c4 },
+        { x: 0.0, y: 3.2, z: 5.4, i: 18, d: 16, col: 0xfff1d6 }
+      ];
+      for (const fl of miradorLights) {
+        addBox(0.9, 0.08, 0.32, fl.x, 3.53, fl.z, 'steel', { cover: false, castShadow: false });
+        addBox(0.78, 0.05, 0.22, fl.x, 3.49, fl.z, 'lampGlow', { cover: false, castShadow: false });
+        const pt = new THREE.PointLight(fl.col, fl.i, fl.d, 1.35);
+        pt.position.set(fl.x, fl.y, fl.z);
+        pt.castShadow = false;
+        mapGroup.add(pt);
+      }
+
+      // Front facade with 4 wide arched/pillared windows at x = -6.8, -2.5, +2.5, +6.8
+      for (const px of [-8.7, -4.65, 0.0, 4.65, 8.7]) {
+        addBox(1.25, 3.6, 0.42, px, 1.8, frontZ, 'brick');
+      }
+      for (const wx of [-6.8, -2.5, 2.5, 6.8]) {
+        addBox(2.4, 1.05, 0.36, wx, 0.525, frontZ, 'concrete');
+        addBox(2.4, 0.95, 0.38, wx, 3.125, frontZ, 'brick');
+      }
+      addHintPoint('loophole', 'Ventana central izq.', -2.5, 1.18, frontZ + 0.26, 0.62);
+      addHintPoint('loophole', 'Ventana central der.', 2.5, 1.18, frontZ + 0.26, 0.62);
+      addBreakableGlass(2.15, 1.55, -6.8, 1.85, frontZ);
+      addBreakableGlass(2.15, 1.55, 6.8, 1.85, frontZ);
+      addBreakableGlass(2.15, 1.55, -2.5, 1.85, frontZ);
+
+      // Central interior cover wall in front of spawn (0, 0, 4.8) + interior props
+      addBox(3.8, 2.45, 0.36, 0, 1.225, 2.7, 'concrete');
+      addProp('sandbag', 1.75, 1.02, 0.52, -2.4, 0, 0.6);
+      addProp('wooden_crate', 0.95, 1.25, 0.95, 2.7, 0, 0.45);
+      addProp('ammo_box', 0.68, 0.45, 0.45, 1.85, 0, 1.15, { yaw: 0.35 });
+
+      // Elevated West mezzanine (+2.1 m) inside the apartment
+      const mx = -6.6, mz = 3.6, my = 2.1;
+      addBox(0.24, my, 0.24, mx - 1.7, my / 2, mz - 1.2, 'steel');
+      addBox(0.24, my, 0.24, mx + 1.7, my / 2, mz - 1.2, 'steel');
+      addBox(0.24, my, 0.24, mx - 1.7, my / 2, mz + 1.2, 'steel');
+      addBox(0.24, my, 0.24, mx + 1.7, my / 2, mz + 1.2, 'steel');
+      addBox(3.8, 0.2, 2.8, mx, my - 0.1, mz, 'concreteDark', { walk: true });
+      addBox(3.5, 0.92, 0.24, mx, my + 0.46, mz - 1.26, 'concrete');
+      addLadder(mx + 1.98, mz - 0.2, 0, my, -Math.PI / 2, mx + 1.1, mz - 0.2);
+      addStairs(mx + 2.55, mz + 2.0, mz + 0.1, 1.1, 0, my, 5);
+
+      // Elevated East crate vantage
+      addClimbCrate(1.25, 0.85, 1.25, 6.5, 0, 1.5, 'crate', 0, 0, 'caja este baja', 'wooden_crate');
+      addClimbCrate(1.25, 1.65, 1.25, 6.5, 0, 0.1, 'crate', 0.85, 0, 'caja este alta', 'military_crate');
+      addProp('sandbag', 1.35, 0.92, 0.38, 6.5, 1.65, -0.55);
+
+      addTacticalMirror(-4.05, 1.48, frontZ + 0.35, -0.52);
+      addTacticalMirror(0.55, 1.48, frontZ + 0.35, 0.48);
+      addTacticalMirror(4.05, 1.48, frontZ + 0.35, 0.52);
+      addPlayerDecoyRig(-1.75, 0.86, frontZ + 0.37);
+    } else if (mDef.id === 'terraza') {
+      addBaseSlab(18.6, 13.4, 0.16, 4.1, 'concreteDark', 'deck');
+      buildFrontParapetWithMurderHoles(8.8, frontZ, 'concrete');
       addSpawnShelter(4.8, 4.6, 'brick', 'concreteDark', -1);
 
       addBox(1.18, 2.25, 0.44, -1.65, 1.125, -1.35, 'concrete');
@@ -1522,13 +1353,25 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       addClimbCrate(1.2, 0.8, 1.2, platX - 2.6, 0, platZ - 1.8, 'crate', 0, 0, 'caja baja', 'wooden_crate');
       addClimbCrate(1.2, 1.6, 1.2, platX - 2.6, 0, platZ - 0.5, 'crate', 0.8, 0, 'caja alta', 'military_crate');
 
+      // New East elevated platform (+1.9 m) & West nest
+      const epX = 6.6, epZ = 7.4, epY = 1.9;
+      addBox(0.24, epY, 0.24, epX - 1.2, epY / 2, epZ - 1.0, 'steel');
+      addBox(0.24, epY, 0.24, epX + 1.2, epY / 2, epZ - 1.0, 'steel');
+      addBox(0.24, epY, 0.24, epX - 1.2, epY / 2, epZ + 1.0, 'steel');
+      addBox(0.24, epY, 0.24, epX + 1.2, epY / 2, epZ + 1.0, 'steel');
+      addBox(2.8, 0.2, 2.4, epX, epY - 0.1, epZ, 'steel', { walk: true });
+      addProp('sandbag', 1.6, 0.95, 0.36, epX, epY, epZ - 1.05);
+      addLadder(epX - 1.48, epZ, 0, epY, Math.PI / 2, epX - 0.8, epZ);
+
+      addBox(0.38, 2.1, 2.2, -7.4, 1.05, 1.4, 'brick');
+      addTacticalMirror(-7.05, 1.42, 0.45, 0.48);
       addTacticalMirror(-0.92, 1.45, -1.12, -0.56);
       addTacticalMirror(1.12, 1.45, -1.12, 0.56);
       addTacticalMirror(-4.25, 1.38, -0.35, -0.45);
       addPlayerDecoyRig(0.45, 0.82, frontZ + 0.32);
     } else if (mDef.id === 'obra') {
-      addBaseSlab(16.2, 12.6, 0.16, 3.8, 'concrete', 'concreteDark');
-      buildFrontParapetWithMurderHoles(7.8, frontZ, 'orangeBarrier');
+      addBaseSlab(19.4, 13.6, 0.16, 4.2, 'concrete', 'concreteDark');
+      buildFrontParapetWithMurderHoles(9.2, frontZ, 'orangeBarrier');
       addSpawnShelter(5.0, 5.2, 'concrete', 'rust', -1);
 
       addBox(0.95, 2.8, 0.95, -2.4, 1.4, -1.1, 'concrete');
@@ -1553,6 +1396,16 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       addLadder(sx + 1.32, sz + 0.3, 1.4, 2.8, -Math.PI / 2, sx + 0.6, sz + 0.3);
       addLadder(sx - 1.72, sz + 0.4, 0, 2.8, Math.PI / 2, sx - 0.8, sz + 0.4);
 
+      // East scaffold (+1.95 m) + catwalk
+      const esx = 6.8, esz = 2.6, esy = 1.95;
+      addBox(2.8, 0.18, 2.8, esx, esy - 0.09, esz, 'crate', { walk: true });
+      addBox(2.2, 0.95, 0.22, esx, esy + 0.475, esz - 1.3, 'orangeBarrier');
+      addBox(0.12, 2.6, 0.12, esx - 1.3, 1.3, esz - 1.3, 'hazard');
+      addBox(0.12, 2.6, 0.12, esx + 1.3, 1.3, esz - 1.3, 'hazard');
+      addBox(0.12, 2.6, 0.12, esx - 1.3, 1.3, esz + 1.3, 'hazard');
+      addBox(0.12, 2.6, 0.12, esx + 1.3, 1.3, esz + 1.3, 'hazard');
+      addLadder(esx - 1.48, esz, 0, esy, Math.PI / 2, esx - 0.75, esz);
+
       addClimbCrate(1.35, 0.9, 1.35, 0.75, 0, 2.5, 'crate', 0, 0, 'pallet bajo', 'wooden_crate');
       addClimbCrate(1.45, 1.7, 1.45, 0.75, 0, 4.0, 'crate', 0, 0, 'pallet alto', 'military_crate');
       addProp('sandbag', 1.2, 0.85, 0.35, 0.75, 1.7, 3.35);
@@ -1562,16 +1415,15 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       addTacticalMirror(sx + 0.35, 1.4 + 1.38, sz - 1.05, -0.48);
       addPlayerDecoyRig(0.45, 0.82, frontZ + 0.32);
     } else if (mDef.id === 'puerto') {
-      addBaseSlab(17.0, 12.6, 0.18, 3.8, 'concreteDark', 'deck');
+      addBaseSlab(20.0, 13.6, 0.18, 4.2, 'concreteDark', 'deck');
       const canal = new THREE.Mesh(new THREE.PlaneGeometry(900, 38), mats.water);
       canal.rotation.x = -Math.PI / 2;
       canal.position.set(0, state.groundY + 0.32, -20.5);
       mapGroup.add(canal);
-      buildFrontParapetWithMurderHoles(8.2, frontZ, 'concreteDark');
+      buildFrontParapetWithMurderHoles(9.5, frontZ, 'concreteDark');
       addSpawnShelter(-5.2, 6.0, 'contRed', 'steel', 1);
 
-      // Mooring bollards along the dock edge
-      for (const bx of [-6.8, -2.6, 2.8, 6.8]) {
+      for (const bx of [-8.0, -2.6, 2.8, 8.0]) {
         addBox(0.32, 0.52, 0.32, bx, 0.26, -1.85, 'rust');
       }
 
@@ -1579,12 +1431,18 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       addBox(2.4, c1h, 3.6, c1x, c1h / 2, c1z, 'contOlive', { walk: true });
       addProp('sandbag', 1.5, 0.92, 0.36, c1x + 0.35, c1h, c1z - 1.62);
       addLadder(c1x + 1.32, c1z + 0.3, 0, c1h, -Math.PI / 2, c1x + 0.4, c1z + 0.3);
+      // Catwalk bridge extending from c1 toward center
+      addBox(2.6, 0.16, 1.35, -2.1, c1h - 0.08, 2.3, 'steel', { walk: true });
 
       const c2x = 4.8, c2z = 4.2, c2h = 2.55;
       addBox(2.5, c2h, 5.2, c2x, c2h / 2, c2z, 'contBlue', { walk: true });
       addBox(1.4, 0.95, 0.34, c2x - 0.35, c2h + 0.475, c2z - 2.42, 'steel');
       addClimbCrate(1.3, 0.88, 1.3, c2x - 1.95, 0, c2z + 1.2, 'crate', 0, 0, 'carga 1', 'wooden_crate');
       addClimbCrate(1.3, 1.75, 1.3, c2x - 1.95, 0, c2z - 0.2, 'crate', 1.1, 0, 'carga 2', 'military_crate');
+
+      // Forward East watchpost
+      addBox(0.38, 2.15, 2.2, 7.6, 1.075, -0.3, 'brick');
+      addTacticalMirror(7.28, 1.45, -1.25, -0.45);
 
       addBox(1.25, 2.2, 0.5, -1.55, 1.1, -1.25, 'brick');
       addBox(1.25, 2.2, 0.5, 1.65, 1.1, -1.25, 'brick');
@@ -1598,14 +1456,67 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       addTacticalMirror(0.88, 1.45, -1.05, 0.56);
       addTacticalMirror(c1x + 1.34, 1.42, c1z - 1.55, -0.48);
       addPlayerDecoyRig(0.45, 0.82, frontZ + 0.32);
+    } else if (mDef.id === 'mostar') {
+      addBaseSlab(19.2, 12.6, 0.18, 3.9, 'sandstone', 'concrete');
+      buildFrontParapetWithMurderHoles(9.2, frontZ, 'sandstone');
+      // Central protective baffle wall & light roof covering spawn (0, 0, 5.4) facing forward toward Stari Most
+      addBox(3.6, 2.5, 0.42, 0, 1.25, 3.2, 'sandstone');
+      addBox(4.0, 0.2, 2.8, 0, 2.55, 4.4, 'scorchedBrick', { walk: false });
+      addTacticalMirror(1.92, 1.44, 3.35, 0.45);
+
+      // Bombed limestone & sandstone ruin flank bays with breakable window panes (leaving center view clear to bridge)
+      addBox(1.15, 2.6, 0.44, -8.7, 1.3, -1.25, 'limestone');
+      addBox(1.15, 2.6, 0.44, -6.5, 1.3, -1.25, 'limestone');
+      addBox(2.4, 0.32, 0.46, -7.6, 2.68, -1.25, 'scorchedBrick');
+      addBreakableGlass(1.95, 1.48, -7.6, 1.82, -1.25);
+
+      addBox(1.15, 2.6, 0.44, 6.3, 1.3, -1.25, 'limestone');
+      addBox(1.15, 2.6, 0.44, 8.5, 1.3, -1.25, 'limestone');
+      addBox(2.4, 0.32, 0.46, 7.4, 2.68, -1.25, 'scorchedBrick');
+      addBreakableGlass(1.95, 1.48, 7.4, 1.82, -1.25);
+
+      addProp('sandbag', 1.75, 1.02, 0.5, -2.1, 0, -1.85);
+      addProp('concrete_barrier', 1.9, 1.05, 0.55, 4.1, 0, -0.95);
+      addProp('barrel_stove', 0.88, 1.28, 0.88, 6.2, 0, 2.1);
+
+      // West limestone & timber sniper lookout tower (+2.25 m)
+      const wx = -5.2, wz = 4.4, wy = 2.25;
+      for (const [dx, dz] of [[-1.5, -1.1], [1.5, -1.1], [-1.5, 1.1], [1.5, 1.1]]) {
+        addBox(0.32, wy, 0.32, wx + dx, wy / 2, wz + dz, 'limestone');
+      }
+      addBox(3.4, 0.22, 2.6, wx, wy - 0.11, wz, 'logWood', { walk: true });
+      addProp('sandbag', 1.65, 0.96, 0.36, wx, wy, wz - 1.12);
+      addBox(1.05, 1.1, 0.3, wx - 1.05, wy + 0.55, wz - 1.12, 'sandstone');
+      addLadder(wx + 1.82, wz, 0, wy, -Math.PI / 2, wx + 1.0, wz);
+      addStairs(wx + 2.45, wz + 1.8, wz - 0.1, 1.05, 0, wy, 5);
+
+      // Elevated East crate vantage (+1.65 m)
+      addClimbCrate(1.25, 0.85, 1.25, 6.8, 0, 2.6, 'crate', 0, 0, 'caja caliza', 'wooden_crate');
+      addClimbCrate(1.25, 1.65, 1.25, 6.8, 0, 1.2, 'crate', 0.85, 0, 'mirador este', 'military_crate');
+      addProp('sandbag', 1.35, 0.92, 0.38, 6.8, 1.65, 0.45);
+
+      addTacticalMirror(-3.65, 1.44, -1.02, -0.52);
+      addTacticalMirror(1.52, 1.44, -1.02, 0.52);
+      addTacticalMirror(wx + 1.35, wy + 1.38, wz - 0.95, -0.45);
+      addPlayerDecoyRig(0.35, 0.84, frontZ + 0.34);
     } else {
-      addBaseSlab(16.6, 12.8, 0.18, 3.9, 'concrete', 'asphaltDeck');
-      buildFrontParapetWithMurderHoles(8.0, frontZ, 'concrete');
+      addBaseSlab(19.6, 13.6, 0.18, 4.2, 'concrete', 'asphaltDeck');
+      buildFrontParapetWithMurderHoles(9.3, frontZ, 'concrete');
       addSpawnShelter(-4.9, 6.6, 'concreteDark', 'steelLight', 1);
 
       addBox(1.2, 2.25, 0.48, -1.75, 1.125, -1.25, 'concreteDark');
       addBox(1.2, 2.25, 0.48, 1.95, 1.125, -1.25, 'concreteDark');
       addProp('concrete_barrier', 2.2, 1.05, 0.6, -4.8, 0, -0.6);
+
+      // West elevated gantry post (+2.1 m)
+      const wgx = -7.2, wgz = 4.2, wgy = 2.1;
+      addBox(0.26, wgy, 0.26, wgx - 1.1, wgy / 2, wgz - 1.0, 'steel');
+      addBox(0.26, wgy, 0.26, wgx + 1.1, wgy / 2, wgz - 1.0, 'steel');
+      addBox(0.26, wgy, 0.26, wgx - 1.1, wgy / 2, wgz + 1.0, 'steel');
+      addBox(0.26, wgy, 0.26, wgx + 1.1, wgy / 2, wgz + 1.0, 'steel');
+      addBox(2.6, 0.18, 2.4, wgx, wgy - 0.09, wgz, 'steelLight', { walk: true });
+      addProp('concrete_barrier', 2.1, 0.95, 0.5, wgx, wgy, wgz - 0.95);
+      addLadder(wgx + 1.42, wgz, 0, wgy, -Math.PI / 2, wgx + 0.75, wgz);
 
       const vx = -2.9, vz = 2.4;
       for (const [wx, wz] of [[-1.0, -1.4], [1.0, -1.4], [-1.0, 1.3], [1.0, 1.3]]) {
@@ -1650,24 +1561,27 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     commitStaticBatch();
     mapGroup.updateMatrixWorld(true);
     syncOccluders();
+    setExposureAndTemp(manualExposure, manualTemp);
   }
+
+  const viaductSignMats = [
+    makeHighwaySignMaterial(aniso, toonGrad, 'AV. CENTRAL · KM 14', 'PUENTE CORTADO · DESVÍO →'),
+    makeHighwaySignMaterial(aniso, toonGrad, 'SALIDA PUERTO 500m', 'ZONA PORTUARIA ↑')
+  ];
 
   function clearCity() {
     for (const m of cityGroup.children.slice()) {
       m.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
-        if (o.material) {
-          const arr = Array.isArray(o.material) ? o.material : [o.material];
-          arr.forEach((mt) => {
-            if (!facades.sharedMats.includes(mt) && mt !== roofMat && mt !== mats.concrete && mt !== mats.oliveSteel && mt !== mats.rust && mt !== mats.snow) {
-              // keep template materials from pbr intact
-            }
-          });
-        }
       });
       cityGroup.remove(m);
     }
     state.buildings = [];
+    state.windowSlots = [];
+    state.cityGlassPanes = [];
+    state.ambientWindows = null;
+    state.searchlights = null;
+    state.streetSpots = [];
     state.cityMeshes = [];
   }
 
@@ -1675,6 +1589,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     clearCity();
     const preset = state.currentMap.cityPreset;
     const gy = state.groundY;
+    paintSky(p);
     const mapSalt = (MAPS.findIndex((m) => m.id === state.currentMap.id) + 1) * 313 + state.currentMap.id.charCodeAt(0) * 19;
     const rng = mulberry(seed * 7919 + 17 + mapSalt);
     facades.paint(p, rng, state.currentMap.archStyle || '');
@@ -1698,6 +1613,36 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       extraByMat.get(mat).push(g);
     }
 
+    function pushExtraGeo(mat, geo, x, y, z, rx = 0, ry = 0, rz = 0, shade = 1.0) {
+      let g = geo.index ? geo.toNonIndexed() : geo;
+      if (g === geo) g = geo.clone();
+      _eEuler.set(rx, ry, rz);
+      _eQuat.setFromEuler(_eEuler);
+      _ePos.set(x, y, z);
+      _eM4.compose(_ePos, _eQuat, _eScale);
+      g.applyMatrix4(_eM4);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) {
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      }
+      ensureUv12(g);
+      const n = g.attributes.position.count;
+      const cols = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        cols[i * 3] = shade;
+        cols[i * 3 + 1] = shade;
+        cols[i * 3 + 2] = shade;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      for (const k of Object.keys(g.attributes)) {
+        if (k !== 'position' && k !== 'normal' && k !== 'uv' && k !== 'uv1' && k !== 'uv2' && k !== 'color') {
+          g.deleteAttribute(k);
+        }
+      }
+      if (!extraByMat.has(mat)) extraByMat.set(mat, []);
+      extraByMat.get(mat).push(g);
+    }
+
     const lookDummy = new THREE.Object3D();
     const _tint = new THREE.Color();
 
@@ -1705,7 +1650,8 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       const w = cols * 3.05;
       const d = dcols * 3.05;
       const h = rows * 3.55;
-      const y = gy + h / 2;
+      const baseY = opts.baseY ?? gy;
+      const y = baseY + h / 2;
 
       lookDummy.position.set(x, y, z);
       if (opts.fixedYaw !== undefined) {
@@ -1729,6 +1675,41 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       crown.applyMatrix4(matW);
       roofBucket.push(crown);
 
+      if (preset === 'mostar_bridge' && !opts.sawtooth) {
+        // Pitched Balkan terracotta roof on stone town buildings
+        const pitch = new THREE.ConeGeometry(1, 2.6, 4);
+        pitch.rotateY(Math.PI / 4);
+        pitch.scale(w * 0.74, 1, d * 0.74);
+        pitch.translate(0, h / 2 + 1.55, 0);
+        const pg = pitch.toNonIndexed();
+        pitch.dispose();
+        pg.applyMatrix4(matW);
+        ensureUv12(pg);
+        const pn = pg.attributes.position.count;
+        const pCols = new Float32Array(pn * 3).fill(0.95);
+        pg.setAttribute('color', new THREE.BufferAttribute(pCols, 3));
+        for (const k of Object.keys(pg.attributes)) {
+          if (k !== 'position' && k !== 'normal' && k !== 'uv' && k !== 'uv1' && k !== 'uv2' && k !== 'color') pg.deleteAttribute(k);
+        }
+        if (!extraByMat.has(mats.terracotta)) extraByMat.set(mats.terracotta, []);
+        extraByMat.get(mats.terracotta).push(pg);
+      } else if ((preset === 'stalingrad_plaza' || preset === 'arctic_forest') && !opts.sawtooth) {
+        const snowCap = new THREE.BoxGeometry(w + 0.3, 0.24, d + 0.3);
+        snowCap.translate(0, h / 2 + 0.56, 0);
+        snowCap.applyMatrix4(matW);
+        const sg = snowCap.toNonIndexed();
+        snowCap.dispose();
+        ensureUv12(sg);
+        const sn = sg.attributes.position.count;
+        const sCols = new Float32Array(sn * 3).fill(0.96);
+        sg.setAttribute('color', new THREE.BufferAttribute(sCols, 3));
+        for (const k of Object.keys(sg.attributes)) {
+          if (k !== 'position' && k !== 'normal' && k !== 'uv' && k !== 'uv1' && k !== 'uv2' && k !== 'color') sg.deleteAttribute(k);
+        }
+        if (!extraByMat.has(mats.snow)) extraByMat.set(mats.snow, []);
+        extraByMat.get(mats.snow).push(sg);
+      }
+
       if (opts.sawtooth) {
         // Sawtooth industrial factory shed roof teeth
         const teeth = Math.max(2, Math.round(cols / 2));
@@ -1741,18 +1722,30 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
           tooth.applyMatrix4(matW);
           roofBucket.push(tooth);
         }
-      } else if (!opts.noHut && rows >= 4 && rng() < 0.55) {
+      } else if (!opts.noHut && rows >= 4 && rng() < 0.65) {
         const hutW = 2.2 + rng() * 2.5;
         const hutH = 2.0 + rng() * 1.8;
         const hut = new THREE.BoxGeometry(hutW, hutH, hutW);
         hut.translate((rng() - 0.5) * (w * 0.4), h / 2 + hutH / 2 + 0.4, (rng() - 0.5) * (d * 0.3));
         hut.applyMatrix4(matW);
         roofBucket.push(hut);
+        // Rooftop antenna / vent box
+        if (rng() < 0.7) {
+          const ant = new THREE.BoxGeometry(0.18, 3.2 + rng() * 2.5, 0.18);
+          ant.translate((rng() - 0.5) * (w * 0.35), h / 2 + 1.9, (rng() - 0.5) * (d * 0.25));
+          ant.applyMatrix4(matW);
+          roofBucket.push(ant);
+        }
       }
 
       if (active) {
+        const isDarkB = (styleIdx % 6 === 0) || rng() < 0.26;
         state.buildings.push({
+          id: 'b_' + state.buildings.length,
+          spotterBoostUntil: 0,
           w, d, h, cols, rows,
+          styleIdx: styleIdx % 6,
+          litProfile: isDarkB ? 0.0 : (0.35 + rng() * 0.65),
           dist: Math.hypot(x, z),
           matrixWorld: matW,
           occupied: new Set()
@@ -1763,8 +1756,175 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
 
     const placed = [];
 
-    // 1. Hero Factory Complex right across the harbor canal in Puerto y Fábrica
-    if (preset === 'harbor') {
+    if (preset === 'mostar_bridge') {
+      const cliffY = gy + 4.8;
+      // 1. Emerald Neretva river flowing down the canyon (X in -17..+17)
+      const neretva = new THREE.Mesh(new THREE.PlaneGeometry(34, 380), mats.neretvaWater);
+      neretva.rotation.x = -Math.PI / 2;
+      neretva.position.set(0, gy + 0.35, -155);
+      cityGroup.add(neretva);
+
+      // Rocky limestone canyon cliffs flanking the river
+      pushExtraBox(mats.hillRock, 110, 4.8, 340, -69.5, gy + 2.4, -155);
+      pushExtraBox(mats.hillRock, 110, 4.8, 340, 69.5, gy + 2.4, -155);
+      pushExtraBox(mats.hillRock, 4.2, 2.2, 180, -14.8, gy + 1.1, -85);
+      pushExtraBox(mats.hillRock, 4.2, 2.2, 180, 14.8, gy + 1.1, -85);
+
+      // 2. Stari Most (Old Bridge of Mostar) at x = 0, z = -34
+      const brZ = -34.0;
+      const archY = (u) => cliffY + 9.2 * (1 - 0.72 * u * u - 0.28 * Math.abs(u));
+      const deckY = (u) => (gy + 15.1) - 5.9 * Math.abs(u);
+      // Stone abutments on left & right canyon walls
+      pushExtraBox(mats.limestone, 4.2, 9.4, 5.2, -14.8, gy + 4.7, brZ);
+      pushExtraBox(mats.limestone, 4.2, 9.4, 5.2, 14.8, gy + 4.7, brZ);
+
+      const segs = 14;
+      for (let i = 0; i < segs; i++) {
+        const u0 = -1 + (2 * i) / segs;
+        const u1 = -1 + (2 * (i + 1)) / segs;
+        const um = (u0 + u1) * 0.5;
+        const x0 = u0 * 14.0;
+        const x1 = u1 * 14.0;
+        const y0 = archY(u0);
+        const y1 = archY(u1);
+        const ym = (y0 + y1) * 0.5;
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const segLen = Math.hypot(dx, dy) + 0.16;
+        const angZ = Math.atan2(dy, dx);
+        pushExtraBox(mats.limestone, segLen, 0.95, 4.1, um * 14.0, ym, brZ, 0, 0, angZ);
+
+        // Steep humpback stone deck & spandrel infill + side parapets
+        const dm = deckY(um);
+        const dAngZ = -Math.sign(um || 0.001) * Math.atan2(5.9, 14.0);
+        pushExtraBox(mats.limestone, segLen * 0.98, 0.45, 4.0, um * 14.0, dm, brZ, 0, 0, dAngZ);
+        const spH = Math.max(0.4, dm - ym);
+        pushExtraBox(mats.sandstone, dx * 0.96, spH, 3.6, um * 14.0, ym + spH * 0.5, brZ);
+        pushExtraBox(mats.limestone, segLen * 0.96, 0.85, 0.28, um * 14.0, dm + 0.48, brZ + 1.85, 0, 0, dAngZ);
+        pushExtraBox(mats.limestone, segLen * 0.96, 0.85, 0.28, um * 14.0, dm + 0.48, brZ - 1.85, 0, 0, dAngZ);
+      }
+      // 1993 war-time sandbag & timber protective screens on bridge ends
+      pushExtraBox(mats.sandbag, 3.2, 1.15, 0.7, -11.2, gy + 10.6, brZ + 1.1);
+      pushExtraBox(mats.sandbag, 3.2, 1.15, 0.7, 11.2, gy + 10.6, brZ + 1.1);
+      pushExtraBox(mats.logWood, 2.8, 1.4, 0.45, -8.8, gy + 11.8, brZ + 1.5, 0, 0, 0.32);
+      pushExtraBox(mats.logWood, 2.8, 1.4, 0.45, 8.8, gy + 11.8, brZ + 1.5, 0, 0, -0.32);
+
+      // Halebija Tower (west, x = -17.8) & Tara Tower (east, x = +17.8)
+      pushExtraBox(mats.limestone, 6.4, 15.5, 6.4, -17.8, gy + 7.75, brZ);
+      pushExtraBox(mats.scorchedBrick, 2.8, 4.2, 0.45, -17.8, gy + 11.5, brZ + 3.25);
+      pushExtraGeo(mats.slateRoof, new THREE.ConeGeometry(4.9, 4.2, 4), -17.8, gy + 17.5, brZ, 0, Math.PI / 4, 0, 0.92);
+
+      pushExtraBox(mats.limestone, 6.8, 16.5, 6.8, 17.8, gy + 8.25, brZ);
+      pushExtraBox(mats.scorchedBrick, 3.1, 3.8, 0.45, 17.8, gy + 12.2, brZ + 3.45);
+      pushExtraGeo(mats.slateRoof, new THREE.ConeGeometry(5.2, 4.6, 8), 17.8, gy + 18.7, brZ, 0, 0, 0, 0.92);
+
+      // 3. Ottoman Mosques with domes & minarets
+      const pushMosque = (mx, my, mz, sc, damaged = false) => {
+        const bw = 9.2 * sc, bh = 7.6 * sc, bd = 9.2 * sc;
+        pushExtraBox(mats.limestone, bw, bh, bd, mx, my + bh / 2, mz);
+        // Octagonal drum & lead main dome
+        pushExtraGeo(mats.limestone, new THREE.CylinderGeometry(3.7 * sc, 3.9 * sc, 1.9 * sc, 8), mx, my + bh + 0.95 * sc, mz, 0, 0, 0, 0.95);
+        pushExtraGeo(mats.slateRoof, new THREE.SphereGeometry(3.65 * sc, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.52), mx, my + bh + 1.85 * sc, mz, 0, 0, 0, 0.92);
+        // Front porch columns & 3 small domes
+        for (const ox of [-2.8 * sc, 0, 2.8 * sc]) {
+          pushExtraBox(mats.limestone, 0.55 * sc, 4.2 * sc, 0.55 * sc, mx + ox, my + 2.1 * sc, mz + bd / 2 + 1.7 * sc);
+          pushExtraGeo(mats.slateRoof, new THREE.SphereGeometry(1.15 * sc, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), mx + ox, my + 4.35 * sc, mz + bd / 2 + 0.85 * sc, 0, 0, 0, 0.9);
+        }
+        // Tall pencil minaret (or shell-damaged minaret)
+        const minX = mx + (mx >= 0 ? -bw * 0.56 : bw * 0.56);
+        const minZ = mz + bd * 0.35;
+        const shaftH = damaged ? 11.2 * sc : 16.5 * sc;
+        pushExtraBox(mats.limestone, 1.9 * sc, 4.2 * sc, 1.9 * sc, minX, my + 2.1 * sc, minZ);
+        pushExtraGeo(mats.limestone, new THREE.CylinderGeometry(0.66 * sc, 0.82 * sc, shaftH, 10), minX, my + 4.2 * sc + shaftH * 0.5, minZ, 0, 0, 0, 0.96);
+        if (damaged) {
+          pushExtraBox(mats.scorchedBrick, 1.3 * sc, 1.4 * sc, 1.3 * sc, minX, my + 4.2 * sc + shaftH, minZ);
+        } else {
+          // Serefe balcony + conical lead spire
+          pushExtraGeo(mats.limestone, new THREE.CylinderGeometry(1.08 * sc, 0.72 * sc, 0.75 * sc, 10), minX, my + 4.2 * sc + shaftH * 0.76, minZ, 0, 0, 0, 0.92);
+          pushExtraGeo(mats.slateRoof, new THREE.ConeGeometry(0.72 * sc, 4.2 * sc, 10), minX, my + 4.2 * sc + shaftH + 2.1 * sc, minZ, 0, 0, 0, 0.94);
+        }
+      };
+
+      pushMosque(18.5, cliffY, -47.5, 1.15, false); // Koski Mehmed Pasha (right bank behind Tara Tower)
+      pushMosque(-21.5, cliffY, -49.0, 1.05, true); // Damaged West Bank Mosque (behind Halebija Tower)
+      pushMosque(32.0, cliffY + 0.4, -82.0, 1.2, false); // Karadjoz Bey Mosque
+
+      // 4. Hero riverside Mostar Old Town buildings + war ruins
+      const heroBanks = [
+        { x: -25.5, z: -25.0, cols: 4, dcols: 3, rows: 3, style: 0 },
+        { x: -33.0, z: -42.0, cols: 5, dcols: 4, rows: 4, style: 1 },
+        { x: -22.5, z: -50.0, cols: 4, dcols: 3, rows: 3, style: 2 },
+        { x: -38.0, z: -72.0, cols: 5, dcols: 4, rows: 4, style: 4 },
+        { x: 25.5, z: -25.0, cols: 4, dcols: 3, rows: 3, style: 3 },
+        { x: 34.0, z: -43.0, cols: 5, dcols: 4, rows: 4, style: 5 },
+        { x: 23.0, z: -69.0, cols: 4, dcols: 4, rows: 4, style: 0 },
+        { x: 39.0, z: -74.0, cols: 5, dcols: 4, rows: 3, style: 2 }
+      ];
+      for (const hb of heroBanks) {
+        enqueueBuilding(hb.x, hb.z, hb.cols, hb.dcols, hb.rows, hb.style, true, { baseY: cliffY });
+        placed.push({ x: hb.x, z: hb.z, r: Math.max(hb.cols, hb.dcols) * 3.05 * 0.72 });
+      }
+      // Low terracotta-roofed old bazaar shops & bombed brick shells along riverbanks
+      pushExtraBox(mats.sandstone, 6.2, 4.2, 4.4, -22.5, cliffY + 2.1, -39.5);
+      pushExtraGeo(mats.terracotta, new THREE.ConeGeometry(4.4, 2.2, 4), -22.5, cliffY + 5.2, -39.5, 0, Math.PI / 4, 0, 0.94);
+      pushExtraBox(mats.scorchedBrick, 7.0, 5.4, 0.55, 22.8, cliffY + 2.7, -40.5, 0, -0.22);
+      pushExtraBox(mats.scorchedBrick, 6.4, 4.8, 0.55, -16.8, cliffY + 2.4, -21.5, 0, 0.28);
+
+      // Street/bridge-level cover spots
+      state.streetSpots.push(
+        { pos: new THREE.Vector3(-11.2, gy + 10.6, brZ + 2.3), yaw: 0, dist: Math.hypot(-11.2, brZ + 2.3), groupKey: 'bridge_w', occupied: false },
+        { pos: new THREE.Vector3(11.2, gy + 10.6, brZ + 2.3), yaw: 0, dist: Math.hypot(11.2, brZ + 2.3), groupKey: 'bridge_e', occupied: false },
+        { pos: new THREE.Vector3(-15.2, cliffY + 1.15, -22.5), yaw: 0, dist: Math.hypot(-15.2, -22.5), groupKey: 'bank_w', occupied: false },
+        { pos: new THREE.Vector3(15.2, cliffY + 1.15, -22.5), yaw: 0, dist: Math.hypot(15.2, -22.5), groupKey: 'bank_e', occupied: false }
+      );
+    } else if (preset === 'avenue_front') {
+      // Opposite sidewalk along z = -31.5
+      pushExtraBox(mats.sidewalk, 110, 0.32, 7.0, 0, gy + 0.16, -32.0);
+      // 3 Hero buildings directly facing the player apartment (fixedYaw = 0)
+      const heroFront = [
+        { x: -21, z: -36, cols: 5, dcols: 4, rows: 4, style: 0 },
+        { x: 0, z: -38, cols: 6, dcols: 4, rows: 4, style: 2 },
+        { x: 21, z: -36, cols: 5, dcols: 4, rows: 4, style: 4 }
+      ];
+      for (const hb of heroFront) {
+        enqueueBuilding(hb.x, hb.z, hb.cols, hb.dcols, hb.rows, hb.style, true, { fixedYaw: 0 });
+        placed.push({ x: hb.x, z: hb.z, r: Math.max(hb.cols, hb.dcols) * 3.05 * 0.72 });
+      }
+      // Street-level stylized vehicles, barricades & kiosk with registered shooter spots behind them
+      const parkedCarGeo = createStylizedVehicleGeometry();
+      const carPositions = [
+        { x: -13.0, z: -21.0, col: mats.contRed, gKey: 'street_w', yaw: Math.PI / 2 },
+        { x: -3.5, z: -24.5, col: mats.vanBody, gKey: 'street_c', yaw: -Math.PI / 2 },
+        { x: 8.5, z: -22.0, col: mats.contBlue, gKey: 'street_e', yaw: Math.PI / 2 },
+        { x: 17.5, z: -26.0, col: mats.contOlive, gKey: 'street_e', yaw: -Math.PI / 2 }
+      ];
+      for (const cp of carPositions) {
+        pushExtraGeo(cp.col, parkedCarGeo.bodyGeo, cp.x, gy + 0.62, cp.z, 0, cp.yaw, 0, 1.0);
+        pushExtraGeo(mats.vanGlass, parkedCarGeo.cabinGeo, cp.x, gy + 0.62, cp.z, 0, cp.yaw, 0, 1.0);
+        state.streetSpots.push({
+          pos: new THREE.Vector3(cp.x, gy + 1.15, cp.z - 1.35),
+          yaw: 0,
+          dist: Math.hypot(cp.x, cp.z - 1.35),
+          groupKey: cp.gKey,
+          occupied: false
+        });
+      }
+      parkedCarGeo.bodyGeo.dispose();
+      parkedCarGeo.cabinGeo.dispose();
+      for (const [bx, bz, gKey] of [[-8.5, -18.5, 'street_w'], [3.5, -19.0, 'street_c']]) {
+        pushExtraBox(mats.concreteDark, 3.2, 1.15, 0.75, bx, gy + 0.575, bz);
+        state.streetSpots.push({
+          pos: new THREE.Vector3(bx, gy + 1.15, bz - 1.0),
+          yaw: 0,
+          dist: Math.hypot(bx, bz - 1.0),
+          groupKey: gKey,
+          occupied: false
+        });
+      }
+      // Corner kiosk with awning
+      pushExtraBox(mats.brick, 4.2, 2.5, 3.2, 14.5, gy + 1.25, -22.0);
+      pushExtraBox(mats.awningRed, 4.5, 0.22, 1.2, 14.5, gy + 2.35, -20.2, 0.22);
+    } else if (preset === 'harbor') {
       const factoryWings = [
         { x: -31, z: -48, cols: 6, dcols: 4, rows: 3, style: 0 },
         { x: -12, z: -45, cols: 6, dcols: 5, rows: 4, style: 1 },
@@ -1803,6 +1963,10 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       pushExtraBox(mats.contRed, 6.2, 2.6, 2.6, -13, gy + 3.5, -38.5);
       pushExtraBox(mats.contBlue, 6.2, 2.6, 2.6, -13, gy + 6.1, -38.5);
       pushExtraBox(mats.contOlive, 6.2, 2.6, 2.6, 11, gy + 3.5, -38.5);
+      state.streetSpots.push(
+        { pos: new THREE.Vector3(-10.0, gy + 3.2, -37.2), yaw: 0, dist: Math.hypot(-10, -37.2), groupKey: 'street_w', occupied: false },
+        { pos: new THREE.Vector3(11.0, gy + 3.2, -37.2), yaw: 0, dist: Math.hypot(11, -37.2), groupKey: 'street_e', occupied: false }
+      );
 
       // Industrial Silo Battery (GLB propane tanks scaled along factory wharf)
       for (const tx of [-41, -37.2, 39, 42.8]) {
@@ -1857,37 +2021,52 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
         pushExtraBox(mats.concreteDark, 1.6, pierH, 1.8, 5.2, -0.65 - pierH / 2, pz);
         pushExtraBox(mats.concrete, 13.6, 0.85, 2.0, 0, -0.95, pz);
       }
-      // 2 Green Overhead Highway Sign Portals
-      const portalSignMat = new THREE.MeshStandardMaterial({ color: 0x165a3a, roughness: 0.5, metalness: 0.22, vertexColors: true });
-      for (const gz of [-29, -64]) {
-        pushExtraBox(mats.steelLight, 0.42, 6.2, 0.42, -8.1, 3.0, gz);
-        pushExtraBox(mats.steelLight, 0.42, 6.2, 0.42, 8.1, 3.0, gz);
-        pushExtraBox(mats.steelLight, 17.0, 0.45, 0.45, 0, 5.9, gz);
-        pushExtraBox(portalSignMat, 10.5, 2.1, 0.18, 0, 5.5, gz + 0.25);
+      // 2 Green Overhead Highway Sign Portals with legible illustrated lettering
+      const portalDefs = [
+        { gz: -29, mat: viaductSignMats[0] },
+        { gz: -64, mat: viaductSignMats[1] }
+      ];
+      for (const pd0 of portalDefs) {
+        pushExtraBox(mats.steelLight, 0.42, 6.2, 0.42, -8.1, 3.0, pd0.gz);
+        pushExtraBox(mats.steelLight, 0.42, 6.2, 0.42, 8.1, 3.0, pd0.gz);
+        pushExtraBox(mats.steelLight, 17.0, 0.45, 0.45, 0, 5.9, pd0.gz);
+        const signGeo = new THREE.BoxGeometry(10.5, 2.1, 0.18);
+        signGeo.translate(0, 5.5, pd0.gz + 0.25);
+        const sm = new THREE.Mesh(signGeo, pd0.mat);
+        sm.matrixAutoUpdate = false;
+        sm.updateMatrix();
+        cityGroup.add(sm);
+        state.cityMeshes.push(sm);
       }
     }
 
     let tries = 0;
     const targetCount =
+      preset === 'mostar_bridge' ? 16 :
+      preset === 'avenue_front' ? 8 :
       preset === 'arctic_forest' ? 14 :
       preset === 'harbor' ? 20 :
       preset === 'desert_town' ? 22 : 25;
 
     while (state.buildings.length < targetCount && tries < 950) {
       tries++;
-      const spread = preset === 'viaduct' ? 2.15 : preset === 'arctic_forest' ? 1.55 : 1.9;
+      const spread = preset === 'avenue_front' ? 0.82 : preset === 'mostar_bridge' ? 1.55 : preset === 'viaduct' ? 2.15 : preset === 'arctic_forest' ? 1.55 : 1.9;
       const ang = (rng() * 2 - 1) * spread;
       const minD =
+        preset === 'mostar_bridge' ? 42 :
+        preset === 'avenue_front' ? 54 :
         preset === 'harbor' ? 48 :
         preset === 'arctic_forest' ? 26 :
         preset === 'desert_town' ? 28 :
         preset === 'canyon' ? 32 :
         preset === 'stalingrad_plaza' ? 38 : 34;
-      const spanD = preset === 'arctic_forest' ? 72 : preset === 'desert_town' ? 85 : 110;
+      const spanD = preset === 'avenue_front' ? 38 : preset === 'mostar_bridge' ? 76 : preset === 'arctic_forest' ? 72 : preset === 'desert_town' ? 85 : 110;
       const dist = minD + rng() * spanD;
       const x = Math.sin(ang) * dist;
       const z = -Math.cos(ang) * dist;
       if (z > -16) continue;
+      if (preset === 'mostar_bridge' && Math.abs(x) < 17) continue;
+      if (preset === 'avenue_front' && (z > -44 || Math.abs(ang) > 0.82)) continue;
       if (preset === 'stalingrad_plaza' && Math.abs(x) < 18 && z > -50) continue;
       if (preset === 'viaduct' && Math.abs(x) < 13.5 && z > -145) continue;
       if (preset === 'harbor' && Math.abs(x) < 42 && z > -60) continue;
@@ -1901,7 +2080,9 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       if (placed.some((p0) => Math.hypot(p0.x - x, p0.z - z) < p0.r + rad + 4.2)) continue;
 
       let rows;
-      if (preset === 'arctic_forest') rows = 2 + Math.floor(rng() * 2); // 2-3 story timber cabins/outposts
+      if (preset === 'mostar_bridge') rows = 3 + Math.floor(rng() * 2); // 3-4 story Mostar stone blocks
+      else if (preset === 'avenue_front') rows = 4 + Math.floor(rng() * 3); // 4-6 story front avenue blocks
+      else if (preset === 'arctic_forest') rows = 2 + Math.floor(rng() * 2); // 2-3 story timber cabins/outposts
       else if (preset === 'harbor') rows = 3 + Math.floor(rng() * 3); // 3-5 story industrial halls
       else if (preset === 'desert_town') rows = 2 + Math.floor(rng() * 3); // 2-4 story adobe compounds
       else if (preset === 'stalingrad_plaza') rows = 3 + Math.floor(rng() * 3); // 3-5 story 1940s brick blocks
@@ -1912,8 +2093,9 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
 
       const styleIdx = Math.floor(rng() * 6);
       enqueueBuilding(x, z, cols, dcols, rows, styleIdx, true, {
+        baseY: preset === 'mostar_bridge' ? gy + 4.8 : undefined,
         sawtooth: preset === 'harbor' && rng() < 0.65,
-        noHut: preset === 'arctic_forest'
+        noHut: preset === 'arctic_forest' || preset === 'mostar_bridge'
       });
       placed.push({ x, z, r: rad });
     }
@@ -1922,20 +2104,27 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     for (let i = 0; i < bgCount; i++) {
       const ang = (i / bgCount) * Math.PI * 2 + rng() * 0.08;
       const dist = preset === 'arctic_forest' ? 155 + rng() * 65 : 215 + rng() * 85;
+      const bx = Math.sin(ang) * dist;
+      const bz = -Math.cos(ang) * dist;
+      if (preset === 'mostar_bridge' && Math.abs(bx) < 28 && bz < 10) continue;
       const bgRows =
+        preset === 'mostar_bridge' ? 2 + Math.floor(rng() * 2) :
         preset === 'arctic_forest' ? 2 + Math.floor(rng() * 2) :
         preset === 'harbor' || preset === 'desert_town' || preset === 'stalingrad_plaza' ? 3 + Math.floor(rng() * 3) :
         preset === 'noir_towers' ? 12 + Math.floor(rng() * 14) :
         6 + Math.floor(rng() * 8);
       enqueueBuilding(
-        Math.sin(ang) * dist,
-        -Math.cos(ang) * dist,
+        bx,
+        bz,
         5 + Math.floor(rng() * 4),
         4 + Math.floor(rng() * 4),
         bgRows,
         Math.floor(rng() * 6),
         false,
-        { noHut: preset === 'arctic_forest' }
+        {
+          baseY: preset === 'mostar_bridge' ? gy + 4.8 : undefined,
+          noHut: preset === 'arctic_forest' || preset === 'mostar_bridge'
+        }
       );
     }
 
@@ -1965,8 +2154,11 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     }
     for (const [mat, geos] of extraByMat.entries()) {
       if (!geos.length) continue;
-      const merged = mergeGeometries(geos, false);
+      const mixed = geos.some((g) => !!g.index) && geos.some((g) => !g.index);
+      const batch = mixed ? geos.map((g) => (g.index ? g.toNonIndexed() : g)) : geos;
+      const merged = mergeGeometries(batch, false);
       geos.forEach((g) => g.dispose());
+      if (batch !== geos) batch.forEach((g) => g.dispose());
       if (!merged) continue;
       const em = new THREE.Mesh(merged, mat);
       em.matrixAutoUpdate = false;
@@ -1978,6 +2170,195 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     const custom = CUSTOM_MAPS.get(state.currentMap.id);
     if (custom && custom.builder.buildCityExtras) {
       custom.builder.buildCityExtras(mapHelpers, rng);
+    }
+
+    // Build mission-specific streets, trees, streetlamps & layered horizon landscape
+    const landscape = buildMissionLandscapeAndStreets({
+      preset,
+      mapId: state.currentMap.id,
+      gy,
+      p,
+      rng,
+      mats,
+      pushExtraBox,
+      pushExtraGeo,
+      cityGroup
+    });
+    state.searchlights = landscape.searchlights || null;
+
+    // Build persistent Living Windows Pool (decoupled from enemy spawns)
+    const sortedB = state.buildings.slice().sort((a, b) => a.dist - b.dist);
+    const winFrameGeos = [];
+    const curtainEntries = [];
+    const winQuat = new THREE.Quaternion();
+    const winPos = new THREE.Vector3();
+    const winM4 = new THREE.Matrix4();
+    const winScale = new THREE.Vector3(1, 1, 1);
+    const winFwd = new THREE.Vector3();
+    const minWinY = gy + 1.35;
+    const isWarTheme = p.archTheme === 'stalingrad' || p.archTheme === 'mostar' || p.archTheme === 'arctic';
+
+    for (const b of sortedB) {
+      if (state.windowSlots.length >= 88) break;
+      const maxSlotsB = b.dist < 95 ? 7 : 4;
+      const minRow = b.rows <= 4 ? 0 : 1;
+      const pickedKeys = new Set();
+      let addedB = 0;
+      let attempts = 0;
+      while (addedB < maxSlotsB && attempts < 24 && state.windowSlots.length < 88) {
+        attempts++;
+        const c = Math.floor(rng() * b.cols);
+        const r = minRow + Math.floor(rng() * Math.max(1, b.rows - minRow));
+        const key = `${c}:${r}`;
+        if (pickedKeys.has(key)) continue;
+        const lx = -b.w / 2 + (c + 0.5) * 3.05;
+        const ly = -b.h / 2 + (r + 0.5) * 3.55;
+        const lz = b.d / 2 + 0.46;
+        const wp = new THREE.Vector3(lx, ly, lz).applyMatrix4(b.matrixWorld);
+        if (wp.y < minWinY) continue;
+        pickedKeys.add(key);
+
+        winQuat.setFromRotationMatrix(b.matrixWorld);
+        winFwd.set(0, 0, 1).applyQuaternion(winQuat).normalize();
+
+        const litProb = THREE.MathUtils.clamp((p.litP ?? 0.12) * (b.litProfile ?? 0.5) * 1.65, 0, 0.72);
+        let lightMode = 'off';
+        if (rng() < litProb) {
+          const lr = rng();
+          lightMode = lr < 0.58 ? 'warm' : lr < 0.80 ? 'cool' : lr < 0.92 ? 'tv' : 'dim';
+        } else if (rng() < 0.14) {
+          lightMode = 'dim';
+        }
+
+        const hasCurtain = rng() < (isWarTheme ? 0.42 : 0.62);
+        const curtainSide = hasCurtain ? pick(['left', 'right', 'top'], rng) : null;
+
+        // Frame geometry merged into 1 draw call
+        winM4.compose(wp, winQuat, winScale);
+        const fg = charAssets.G.winFrameMerged.clone();
+        fg.applyMatrix4(winM4);
+        winFrameGeos.push(fg);
+
+        // Persistent invisible glass raycast collider (rendered via 1 single InstancedMesh)
+        const gp = new THREE.Mesh(charAssets.G.winPane, mats.colliderHit);
+        gp.position.copy(wp).addScaledVector(winFwd, 0.25);
+        gp.quaternion.copy(winQuat);
+        gp.updateMatrix();
+        gp.userData = { breakableGlass: true, broken: false, glassOrigin: 'enemy_window' };
+        cityGroup.add(gp);
+        state.cityGlassPanes.push(gp);
+
+        const slotObj = {
+          id: 'ws_' + state.windowSlots.length,
+          b,
+          c,
+          r,
+          key,
+          wp: wp.clone(),
+          quat: winQuat.clone(),
+          fwd: winFwd.clone(),
+          dist: wp.length(),
+          occupied: false,
+          hasCurtain,
+          curtainSide,
+          lightMode,
+          tvFlicker: lightMode === 'tv',
+          instIdx: state.windowSlots.length,
+          glassPane: gp
+        };
+        gp.userData.slot = slotObj;
+        state.windowSlots.push(slotObj);
+        if (hasCurtain) curtainEntries.push(slotObj);
+        addedB++;
+      }
+    }
+
+    if (winFrameGeos.length) {
+      const mergedFrames = mergeGeometries(winFrameGeos, false);
+      winFrameGeos.forEach((g) => g.dispose());
+      if (mergedFrames) {
+        const fm = new THREE.Mesh(mergedFrames, charAssets.M.winTrim);
+        fm.userData.isWindowFrame = true;
+        fm.matrixAutoUpdate = false;
+        fm.updateMatrix();
+        cityGroup.add(fm);
+        state.cityMeshes.push(fm);
+      }
+    }
+
+    const computeSlotColor = (modeName, outCol) => {
+      if (modeName === 'warm') return outCol.set(p.interior || '#ffd38a');
+      if (modeName === 'cool') return outCol.set(p.archTheme === 'noir' ? '#5ae8ff' : '#c2e2ff');
+      if (modeName === 'tv') return outCol.set('#6cbcff');
+      if (modeName === 'dim') return outCol.set(p.archTheme === 'noir' ? '#243044' : '#4a4035');
+      return outCol.set(p.archTheme === 'stalingrad' ? '#121418' : '#101620');
+    };
+
+    if (state.windowSlots.length) {
+      const backInst = new THREE.InstancedMesh(charAssets.G.winBack, winBackMat, state.windowSlots.length);
+      const col = new THREE.Color();
+      const baseColors = [];
+      state.windowSlots.forEach((sl, idx) => {
+        winPos.copy(sl.wp).addScaledVector(sl.fwd, -0.34);
+        winM4.compose(winPos, sl.quat, winScale);
+        backInst.setMatrixAt(idx, winM4);
+        computeSlotColor(sl.lightMode, col);
+        backInst.setColorAt(idx, col);
+        baseColors.push(col.clone());
+      });
+      backInst.instanceMatrix.needsUpdate = true;
+      if (backInst.instanceColor) backInst.instanceColor.needsUpdate = true;
+      cityGroup.add(backInst);
+      state.ambientWindows = {
+        backInst,
+        baseColors,
+        nextToggleAt: 2.8,
+        computeSlotColor,
+        isWarBlackout: isWarTheme
+      };
+
+      // Render all window glass panes in 1 InstancedMesh draw call
+      const glassInst = new THREE.InstancedMesh(charAssets.G.winPane, charAssets.M.winGlass, state.windowSlots.length);
+      glassInst.renderOrder = 2;
+      state.windowSlots.forEach((sl, idx) => {
+        const gp = sl.glassPane;
+        glassInst.setMatrixAt(idx, gp.matrix);
+        gp.userData.glassInst = glassInst;
+        gp.userData.glassInstId = idx;
+        gp.userData.glassMatrix = gp.matrix.clone();
+      });
+      glassInst.instanceMatrix.needsUpdate = true;
+      cityGroup.add(glassInst);
+    }
+
+    if (curtainEntries.length) {
+      const cGeo = new THREE.PlaneGeometry(1, 1);
+      const curtainInst = new THREE.InstancedMesh(cGeo, curtainMat, curtainEntries.length);
+      const cCol = new THREE.Color();
+      const cPalette = [0xcfc5b0, 0x8e9aa8, 0xa27568, 0x6d7c6a, 0x555c66];
+      const localOff = new THREE.Vector3();
+      const cScale = new THREE.Vector3();
+      curtainEntries.forEach((sl, idx) => {
+        if (sl.curtainSide === 'left') {
+          localOff.set(-0.52, 0.0, 0.12);
+          cScale.set(0.86, 2.12, 1);
+        } else if (sl.curtainSide === 'right') {
+          localOff.set(0.52, 0.0, 0.12);
+          cScale.set(0.86, 2.12, 1);
+        } else {
+          localOff.set(0.0, 0.62, 0.12);
+          cScale.set(1.86, 0.88, 1);
+        }
+        localOff.applyQuaternion(sl.quat);
+        winPos.copy(sl.wp).add(localOff);
+        winM4.compose(winPos, sl.quat, cScale);
+        curtainInst.setMatrixAt(idx, winM4);
+        cCol.setHex(cPalette[idx % cPalette.length]);
+        curtainInst.setColorAt(idx, cCol);
+      });
+      curtainInst.instanceMatrix.needsUpdate = true;
+      if (curtainInst.instanceColor) curtainInst.instanceColor.needsUpdate = true;
+      cityGroup.add(curtainInst);
     }
 
     cityGroup.updateMatrixWorld(true);
@@ -2045,6 +2426,8 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     }
   }
 
+  const _ambCol = new THREE.Color();
+
   function updateWorld(dt) {
     wClock += dt;
     frameCounter++;
@@ -2058,16 +2441,54 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
         else if (c.x < -220) c.x = 220;
         const yaw = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         _carQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-        _carM.compose(new THREE.Vector3(c.x, baseCarY + 0.65, c.z), _carQ, _carS);
+        _carM.compose(new THREE.Vector3(c.x, baseCarY + 0.62, c.z), _carQ, _carS);
         carInst.setMatrixAt(i, _carM);
+        carCabinInst.setMatrixAt(i, _carM);
         _carM.compose(new THREE.Vector3(c.x + c.dir * 2.3, baseCarY + 0.7, c.z), _carQ, _carS);
         headInst.setMatrixAt(i, _carM);
         _carM.compose(new THREE.Vector3(c.x - c.dir * 2.3, baseCarY + 0.7, c.z), _carQ, _carS);
         tailInst.setMatrixAt(i, _carM);
       }
       carInst.instanceMatrix.needsUpdate = true;
+      carCabinInst.instanceMatrix.needsUpdate = true;
       headInst.instanceMatrix.needsUpdate = true;
       tailInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // Living windows: subtle TV flicker + occasional empty-room light toggle
+    const aw = state.ambientWindows;
+    if (aw && cityGroup.visible && aw.backInst) {
+      let dirtyColors = false;
+      for (let i = 0; i < state.windowSlots.length; i++) {
+        const sl = state.windowSlots[i];
+        if (!sl.tvFlicker) continue;
+        const pulse = 0.72 + 0.28 * Math.sin(wClock * 7.5 + i * 1.9) * Math.cos(wClock * 11.3 + i);
+        _ambCol.copy(aw.baseColors[i]).multiplyScalar(pulse);
+        aw.backInst.setColorAt(i, _ambCol);
+        dirtyColors = true;
+      }
+      if (wClock >= aw.nextToggleAt && state.windowSlots.length) {
+        aw.nextToggleAt = wClock + (aw.isWarBlackout ? 5.2 + Math.random() * 4.5 : 2.6 + Math.random() * 3.8);
+        const cand = state.windowSlots[Math.floor(Math.random() * state.windowSlots.length)];
+        if (cand && !cand.occupied && cand.b.litProfile > 0.05) {
+          if (cand.lightMode === 'off') {
+            cand.lightMode = Math.random() < 0.7 ? 'warm' : 'dim';
+          } else if (cand.lightMode !== 'tv') {
+            cand.lightMode = 'off';
+          }
+          aw.computeSlotColor(cand.lightMode, aw.baseColors[cand.instIdx]);
+          aw.backInst.setColorAt(cand.instIdx, aw.baseColors[cand.instIdx]);
+          dirtyColors = true;
+        }
+      }
+      if (dirtyColors && aw.backInst.instanceColor) {
+        aw.backInst.instanceColor.needsUpdate = true;
+      }
+    }
+
+    if (state.searchlights && cityGroup.visible) {
+      state.searchlights[0].rotation.z = -0.35 + Math.sin(wClock * 0.42) * 0.22;
+      state.searchlights[1].rotation.z = 0.32 + Math.cos(wClock * 0.37) * 0.24;
     }
 
     const pd = state.playerDecoy;

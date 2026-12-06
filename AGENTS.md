@@ -1,11 +1,13 @@
-# Ventana Roja — Reglas de Gráficos PBR y Meta Quest 3 (WebXR)
+# Ventana Roja — Reglas de Gráficos «Dibujito Detallado», Pipeline GLB/PBR y Meta Quest 3 (WebXR)
 
 ## Regla gráfica fija (obligatoria)
-> **No generes modelos complejos con primitivas de Three.js. Configurá GLTFLoader + KTX2Loader + DRACOLoader, ACESFilmicToneMapping y scene.environment con HDRI. Dejá los props en `public/models/` como archivos `.glb` externos y usá cajas wireframe simples solo como placeholder temporal hasta que yo reemplace el modelo.**
+> **Dirección de arte oficial: estilo «Dibujito Detallado» (ilustrado / novela gráfica / cel-shaded limpio) documentado en [AGENTS.md](../AGENTS.md).**
+> **No generes modelos complejos (armas, personajes o props tácticos detallados) con primitivas de Three.js: mantené GLTFLoader + KTX2Loader + DRACOLoader + Meshopt, ACESFilmicToneMapping y scene.environment con HDRI para esos assets, dejando los `.glb` en `public/models/` y cajas wireframe simples solo como placeholder temporal.**
+> **La arquitectura, calles, cielos pintados, paisajes en capas, ventanas vivas y vehículos estilizados se generan mediante `src/stylized-art.js` (`MeshToonMaterial` + `gradientMap` de 4 tonos, texturas ilustradas con tinta, `mergeGeometries` e `InstancedMesh`).**
 
 ## Presupuesto de rendimiento en Meta Quest 3 (72–90 Hz / < 13.9 ms)
-- **Draw calls**: mantener el total por ojo **debajo de 200** (objetivo `< 120`) combinando geometría estática (`mergeGeometries`) y usando `InstancedMesh` para props/árboles/tráfico repetidos.
-- **Iluminación**: usar IBL con `PMREMGenerator` + archivo `.hdr` liviano en `scene.environment` y **como máximo 1 `DirectionalLight` dinámica** con sombras (`1024x1024`). No agregar múltiples luces con sombras ni `EffectComposer` de pantalla completa.
+- **Draw calls**: mantener el total por ojo **debajo de 200** (objetivo `< 120`) combinando geometría estática (`mergeGeometries`) y usando `InstancedMesh` para props/árboles/tráfico/ventanas/cortinas repetidos.
+- **Iluminación**: usar `HemisphereLight` + IBL con `PMREMGenerator` + `.hdr` liviano en `scene.environment` y **como máximo 1 `DirectionalLight` dinámica** con sombras (`1024x1024`). No agregar múltiples luces con sombras ni `EffectComposer` de pantalla completa.
 - **Color y nitidez**: `renderer.outputColorSpace = THREE.SRGBColorSpace`, `renderer.toneMapping = THREE.ACESFilmicToneMapping` y `renderer.xr.setFoveation(1)`.
 - **Compresión obligatoria**: todas las texturas PBR van en `.ktx2` (Basis Universal ETC1S para color/emissive, UASTC para normal/ORM) y las mallas comprimidas con Meshopt o Draco.
 

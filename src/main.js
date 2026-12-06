@@ -4,6 +4,7 @@ import { createSplatEnvironment } from './splat-environment.js';
 import { BASE, MAPS, SKIES, getMapDef, createWorld } from './world.js';
 import { EXTRA_WEAPONS, SPECIAL_OPS } from './missions.js';
 import { createQuestMRManager } from './mr-quest.js';
+import { createOpSoundscapeManager, OP_MUSIC_CHORDS } from './op-audio.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -27,11 +28,12 @@ const store = {
 
 /* ---------------- Niveles de Campaña y Arsenal Completo ---------------- */
 const LEVELS = [
-  { name: 'Mañana tranquila', time: 'day', kills: 6, conc: 2, aimT: 2.8, idleT: [1.1, 2.2], civEvery: 5.2, civMax: 2, maxDist: 105, hitChance: 0.55 },
-  { name: 'Hora pico', time: 'day', kills: 8, conc: 2, aimT: 3.4, idleT: [1.5, 3.4], civEvery: 4.0, civMax: 3, maxDist: 140, hitChance: 0.64 },
-  { name: 'Atardecer', time: 'dusk', kills: 10, conc: 2, aimT: 2.9, idleT: [1.2, 2.9], civEvery: 3.4, civMax: 4, maxDist: 999, hitChance: 0.7 },
-  { name: 'Toque de queda', time: 'night', kills: 13, conc: 3, aimT: 2.5, idleT: [1.0, 2.4], civEvery: 3.0, civMax: 5, maxDist: 999, hitChance: 0.76 },
-  { name: 'La última noche', time: 'night', kills: 16, conc: 3, aimT: 2.1, idleT: [0.8, 1.9], civEvery: 2.5, civMax: 6, maxDist: 999, hitChance: 0.84 }
+  { name: 'Práctica en el barrio', time: 'day', kills: 3, conc: 2, aimT: 4.8, idleT: [2.4, 4.0], civEvery: 8.5, civMax: 1, maxDist: 86, hitChance: 0.32, lives: 4, roles: [], parTime: 55 },
+  { name: 'Mañana tranquila', time: 'day', kills: 4, conc: 2, aimT: 4.1, idleT: [2.0, 3.4], civEvery: 6.5, civMax: 2, maxDist: 108, hitChance: 0.42, lives: 4, roles: [], parTime: 65 },
+  { name: 'Hora pico', time: 'day', kills: 5, conc: 3, aimT: 3.5, idleT: [1.6, 2.9], civEvery: 5.2, civMax: 2, maxDist: 135, hitChance: 0.52, lives: 3, roles: ['spotter'], parTime: 78 },
+  { name: 'Atardecer', time: 'dusk', kills: 6, conc: 3, aimT: 3.0, idleT: [1.3, 2.5], civEvery: 4.2, civMax: 3, maxDist: 170, hitChance: 0.62, lives: 3, roles: ['spotter', 'suppressor'], parTime: 92 },
+  { name: 'Toque de queda', time: 'night', kills: 8, conc: 3, aimT: 2.6, idleT: [1.1, 2.2], civEvery: 3.6, civMax: 4, maxDist: 999, hitChance: 0.70, lives: 3, roles: ['spotter', 'suppressor', 'suppressor'], parTime: 110 },
+  { name: 'La última noche', time: 'night', kills: 10, conc: 4, aimT: 2.2, idleT: [0.9, 1.9], civEvery: 3.0, civMax: 4, maxDist: 999, hitChance: 0.78, lives: 3, roles: ['spotter', 'spotter', 'suppressor', 'suppressor'], parTime: 130 }
 ];
 
 const WEAPONS = [
@@ -227,22 +229,28 @@ let opsStars = store.get('vr.opsStars', {}) || {};
 let unlocked = Math.min(LEVELS.length, Math.max(1, store.get('vr.unlocked', 1)));
 let freeArsenal = store.get('vr.freeArsenal', false);
 let best = store.get('vr.best', 0);
+if (!store.get('vr.mapV2', false)) {
+  store.set('vr.map', 'mirador');
+  store.set('vr.mapV2', true);
+}
 let sel = Math.min(LEVELS.length - 1, Math.max(0, unlocked - 1));
-let mapIdx = Math.max(0, MAPS.findIndex((m) => m.id === store.get('vr.map', 'terraza')));
+let mapIdx = Math.max(0, MAPS.findIndex((m) => m.id === store.get('vr.map', 'mirador')));
 let weaponIdx = Math.max(0, WEAPONS.findIndex((w) => w.id === store.get('vr.weapon', 'sniper')));
+let earnedMedals = store.get('vr.medals', {}) || {};
 
 let activeMapId = SPECIAL_OPS[0].mapId;
 let activeFaction = 'modern';
 let activeOp = null;
 let aceState = null;
 let levelIdx = 0, L = LEVELS[0], W = WEAPONS[0];
-let kills = 0, lives = 3, civMistakes = 0, score = 0, levelStartScore = 0;
+let kills = 0, lives = 3, maxLives = 3, civMistakes = 0, score = 0, levelStartScore = 0;
 let streak = 0, currentRangeM = 0, currentWindMps = 0, rangefinderTick = 0;
 let scopeZoomFactor = 1.0, zoomStepLast = 4;
 let autoMrLightMul = 1.0;
 let baseExpSlider = 1.0, baseTempSlider = 0.0;
 let ammo = 6, reloading = false, reloadT = 0, fireCd = 0;
-let enemyTimer = 0, civTimer = 0, decoyTimer = 0, hurtT = 0, time = 0, slowMoT = 0;
+let enemyTimer = 0, civTimer = 0, decoyTimer = 0, hurtT = 0, time = 0, slowMoT = 0, slowMoDur = 0, slowMoCd = 0, pendingVictoryT = 0;
+let roundShots = 0, roundHits = 0, roundDamageTaken = 0, roundDecoyBaited = 0, roundTime = 0, lastSpotterToastT = -10;
 let triggerHeldVR = false, mouseFireHeld = false, keyFireHeld = false, touchFireHeld = false;
 
 let decoyActiveT = 0, decoyCdT = 0;
@@ -277,12 +285,12 @@ function updateHelpActionLabels() {
   const tht = $('helpToggleHintsBtn');
   if (tht) tht.textContent = hintsEnabled ? '💡 Mini ayudas (i): Sí' : '💡 Mini ayudas (i): No';
   const tt = $('helpTurnBtn');
-  if (tt) tt.textContent = `🔄 Giro Stick: ${vrTurnMul.toFixed(1)}×`;
+  if (tt) tt.textContent = `🔄 Giro vista: ${vrTurnMul.toFixed(1)}×`;
   const tm = $('helpToggleMusicBtn');
   if (tm) tm.textContent = musicOn ? '🔊 Música: Sí (M)' : '🔇 Música: No (M)';
 }
 
-const VR_TURN_PRESETS = [0.7, 1.0, 1.4, 1.9, 2.5, 3.0];
+const VR_TURN_PRESETS = [0.5, 0.7, 1.0, 1.4, 1.9, 2.5, 3.0];
 function syncVrTurnUI() {
   if ($('vrTurnSlider')) $('vrTurnSlider').value = String(vrTurnMul);
   if ($('vrTurnVal')) $('vrTurnVal').textContent = `${vrTurnMul.toFixed(1)}×`;
@@ -297,15 +305,27 @@ function cycleVrTurnSpeed() {
   if (renderer.xr.isPresenting) drawAlertVR();
 }
 
+function updateEnemyCounterUI() {
+  const rem = Math.max(0, L.kills - kills);
+  const aceAlive = !!(aceState && !aceState.defeated);
+  if ($('enemyPill')) {
+    const aceTxt = aceAlive ? ' + AS' : '';
+    $('enemyPill').textContent = `🎯 ${rem}/${L.kills}${aceTxt} · ${hearts()}`;
+  }
+  drawVrHelpBtn();
+}
+
 function syncHudVisibility() {
   const inXr = renderer.xr.isPresenting;
   const playingOrHelp = state === 'playing' || state === 'help' || state === 'paused';
+  const hideForScopeFlat = state === 'playing' && scoped;
+  const hideForScopeVr = state === 'playing' && scopeRenderedActive;
   rifleHudMesh.visible = hudVisible && rifle.visible;
   panel.visible = inXr && (state === 'scan' || (state === 'playing' && hudVisible));
-  vrHelpBtn.visible = inXr && playingOrHelp;
+  vrHelpBtn.visible = inXr && playingOrHelp && !hideForScopeVr;
   vrTechHud.visible = inXr && vrTechHudEnabled;
   if ($('hud')) $('hud').hidden = !(mode === 'flat' && playingOrHelp && hudVisible);
-  if ($('helpFab')) $('helpFab').hidden = !(mode === 'flat' && playingOrHelp);
+  if ($('topLeftBar')) $('topLeftBar').hidden = !(mode === 'flat' && playingOrHelp && !hideForScopeFlat);
   if ($('perfBadge')) $('perfBadge').hidden = !perfVisible;
   if ($('vrTechHudCheck')) $('vrTechHudCheck').checked = !!perfVisible;
   if ($('hintsCheck')) $('hintsCheck').checked = !!hintsEnabled;
@@ -779,7 +799,7 @@ const vrHelpBtn = new THREE.Mesh(
   new THREE.PlaneGeometry(0.168, 0.057),
   new THREE.MeshBasicMaterial({ map: vrHelpTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
 );
-vrHelpBtn.position.set(0.24, 0.19, -0.86);
+vrHelpBtn.position.set(-0.27, 0.24, -0.90);
 vrHelpBtn.lookAt(0, 0, 0);
 vrHelpBtn.renderOrder = 994;
 vrHelpBtn.frustumCulled = false;
@@ -788,7 +808,9 @@ camera.add(vrHelpBtn);
 
 function drawVrHelpBtn() {
   const isOpen = state === 'help' || state === 'paused';
-  const key = `${isOpen ? 1 : 0}|${vrHelpHover ? 1 : 0}`;
+  const rem = Math.max(0, L.kills - kills);
+  const aceAlive = !!(aceState && !aceState.defeated);
+  const key = `${isOpen ? 1 : 0}|${vrHelpHover ? 1 : 0}|${rem}/${L.kills}|${aceAlive ? 1 : 0}|${lives}/${maxLives}`;
   if (key === lastVrHelpKey) return;
   lastVrHelpKey = key;
 
@@ -803,10 +825,10 @@ function drawVrHelpBtn() {
   g.textBaseline = 'middle';
   g.fillStyle = vrHelpHover ? '#080c13' : isOpen ? '#9ef5cb' : '#ece6d6';
   g.font = '700 32px "IBM Plex Mono", ui-monospace, monospace';
-  g.fillText(isOpen ? '✕ CERRAR AYUDA' : '❓ AYUDA', Wd / 2, 42);
+  g.fillText(isOpen ? '✕ CERRAR AYUDA' : '❓ AYUDA', Wd / 2, 40);
   g.fillStyle = vrHelpHover ? '#1a202c' : '#d9b36a';
   g.font = '600 18px "IBM Plex Mono", ui-monospace, monospace';
-  g.fillText(isOpen ? 'DISPARÁ PARA SEGUIR' : 'DISPARÁ · CONTROLES', Wd / 2, 80);
+  g.fillText(isOpen ? 'DISPARÁ PARA SEGUIR' : `🎯 ${rem}/${L.kills}${aceAlive ? '+AS' : ''} · ${hearts()}`, Wd / 2, 80);
   vrHelpTex.needsUpdate = true;
 }
 
@@ -859,22 +881,15 @@ function testRayHitsHelp(orig, dir) {
   if (t <= 0.1 || t > 3.5) return null;
   const hx = _helpLocalOrig.x + _helpLocalDir.x * t;
   const hy = _helpLocalOrig.y + _helpLocalDir.y * t;
-  if (Math.abs(hx) > 0.125 || Math.abs(hy) > 0.065) return null;
+  if (Math.abs(hx) > 0.092 || Math.abs(hy) > 0.040) return null;
   return _helpHitWorld.set(hx, hy, 0).applyMatrix4(vrHelpBtn.matrixWorld).clone();
 }
 
 function getVrHelpHitPoint(ctrl) {
-  if (!vrHelpBtn.visible || !ctrl) return null;
+  if (!vrHelpBtn.visible || !ctrl || (state === 'playing' && scopeRenderedActive)) return null;
   const cOrig = ctrl.getWorldPosition(new THREE.Vector3());
   const cDir = ctrl.getWorldDirection(new THREE.Vector3()).negate();
-  const h1 = testRayHitsHelp(cOrig, cDir);
-  if (h1) return h1;
-  if (rifle.parent === ctrl && rifle.visible) {
-    const sOrig = scopeCam.getWorldPosition(new THREE.Vector3());
-    const sDir = scopeCam.getWorldDirection(new THREE.Vector3());
-    return testRayHitsHelp(sOrig, sDir);
-  }
-  return null;
+  return testRayHitsHelp(cOrig, cDir);
 }
 
 const toastCanvas = document.createElement('canvas');
@@ -1357,46 +1372,149 @@ function rebuildRay() {
   if (mode !== 'mr' && activeSharedMap?.colliderMeshes?.length) {
     rayList.push(...activeSharedMap.colliderMeshes);
   }
-  for (const t of targets) rayList.push(t.ht, t.hh);
+  if (mode !== 'mr' && world.state.glassPanes?.length) {
+    for (const gp of world.state.glassPanes) {
+      if (gp && !gp.userData?.broken) rayList.push(gp);
+    }
+  }
+  if (mode !== 'mr' && world.state.cityGlassPanes?.length) {
+    for (const gp of world.state.cityGlassPanes) {
+      if (gp && !gp.userData?.broken) rayList.push(gp);
+    }
+  }
+  for (const t of targets) {
+    if (t.glassPane && !t.windowSlot && !t.glassPane.userData?.broken) rayList.push(t.glassPane);
+    if (t.frameMesh) rayList.push(t.frameMesh);
+    if (
+      t.state === 'in' ||
+      t.state === 'idle' ||
+      t.state === 'aim' ||
+      t.state === 'burst' ||
+      t.state === 'reload' ||
+      (t.state === 'cover' && t.stanceMode === 'posted_hidden')
+    ) {
+      rayList.push(t.ht, t.hh);
+    }
+  }
+}
+function countExposedEnemies() {
+  let n = 0;
+  for (const t of targets) {
+    if (t.type === 'enemy' && (t.state === 'in' || t.state === 'idle' || t.state === 'aim' || t.state === 'burst' || t.state === 'reload')) n++;
+  }
+  return n;
 }
 function countActive(type) {
   let n = 0;
-  for (const t of targets) if (t.type === type && (t.state === 'in' || t.state === 'idle' || t.state === 'aim')) n++;
+  for (const t of targets) {
+    if (t.type === type && (t.state === 'in' || t.state === 'idle' || t.state === 'aim' || t.state === 'burst' || t.state === 'reload' || t.state === 'cover')) n++;
+  }
   return n;
 }
 
-function pickSlot(maxDist, preferHigh = false) {
-  const cand = world.state.buildings.filter((b) => b.dist <= maxDist);
-  if (!cand.length) return null;
-  const refA = new THREE.Vector3(-2.2, 1.65, -1.55);
-  const refB = new THREE.Vector3(2.2, 1.65, -1.55);
-  const minWinY = (world.state.groundY ?? -7.5) + 1.4;
-  for (let k = 0; k < 64; k++) {
-    const b = pick(cand);
-    const c = Math.floor(Math.random() * b.cols);
-    const minRow = preferHigh ? Math.floor(b.rows * 0.45) : (b.rows <= 4 ? 0 : 1);
-    const r = minRow + Math.floor(Math.random() * Math.max(1, b.rows - minRow));
-    const key = `${c}:${r}`;
-    if (b.occupied.has(key)) continue;
-    const lx = -b.w / 2 + (c + 0.5) * 3.05;
-    const ly = -b.h / 2 + (r + 0.5) * 3.55;
-    const lz = b.d / 2 + 0.46;
-    const wp = new THREE.Vector3(lx, ly, lz).applyMatrix4(b.matrixWorld);
-    if (wp.y < minWinY) continue;
-    const checkFrom = k % 2 === 0 ? refA : refB;
-    const dir = wp.clone().sub(checkFrom);
-    const dist = dir.length();
-    dir.normalize();
-    ray.set(checkFrom, dir);
-    ray.far = Math.max(0.5, dist - 2.2);
-    const bhits = ray.intersectObjects(world.state.cityMeshes, false);
-    if (bhits.length > 0) continue;
-    return { b, key, wp };
+function pickSlot(maxDist, preferHigh = false, opts = {}) {
+  const { preferStreet = false, preferredBuilding = null, preferDark = false, preferCurtain = false } = opts;
+  const frontRefs = world.state.currentMap?.frontOnly
+    ? [
+        new THREE.Vector3(-6.8, 1.75, -1.9),
+        new THREE.Vector3(-2.5, 1.75, -1.9),
+        new THREE.Vector3(2.5, 1.75, -1.9),
+        new THREE.Vector3(6.8, 1.75, -1.9)
+      ]
+    : [new THREE.Vector3(-2.2, 1.65, -1.55), new THREE.Vector3(2.2, 1.65, -1.55)];
+
+  const hasLos = (wp) => {
+    for (let i = 0; i < frontRefs.length; i++) {
+      const checkFrom = frontRefs[i];
+      const dir = wp.clone().sub(checkFrom);
+      const dist = dir.length();
+      dir.normalize();
+      ray.set(checkFrom, dir);
+      ray.far = Math.max(0.5, dist - 2.2);
+      if (ray.intersectObjects(world.state.cityMeshes, false).length === 0) return true;
+    }
+    return false;
+  };
+
+  if (preferStreet && world.state.streetSpots?.length) {
+    const freeStreet = world.state.streetSpots.filter((sp) => !sp.occupied && sp.dist <= maxDist);
+    if (freeStreet.length) {
+      const sp = pick(freeStreet);
+      return {
+        isStreet: true,
+        streetSpot: sp,
+        wp: sp.pos.clone(),
+        b: { id: sp.groupKey || 'street', spotterBoostUntil: 0 }
+      };
+    }
   }
-  return null;
+
+  // Prefer prebuilt Living Window slots (decoupled from enemy presence!)
+  if (world.state.windowSlots?.length) {
+    const basePool = world.state.windowSlots.filter((sl) => {
+      if (sl.occupied || sl.b.occupied.has(sl.key)) return false;
+      if (sl.dist > maxDist) return false;
+      if (preferredBuilding && sl.b !== preferredBuilding) return false;
+      if (preferHigh && sl.r < Math.floor(sl.b.rows * 0.45)) return false;
+      return true;
+    });
+    const pickFromPool = (pool) => {
+      if (!pool.length) return null;
+      const tries = Math.min(pool.length * 2, 32);
+      for (let k = 0; k < tries; k++) {
+        const sl = pick(pool);
+        if (hasLos(sl.wp)) {
+          return { windowSlot: sl, b: sl.b, key: sl.key, wp: sl.wp.clone(), isStreet: false };
+        }
+      }
+      return null;
+    };
+    if (preferDark && preferCurtain) {
+      const hit = pickFromPool(basePool.filter((sl) => (sl.lightMode === 'off' || sl.lightMode === 'dim') && sl.hasCurtain));
+      if (hit) return hit;
+    }
+    if (preferDark) {
+      const hit = pickFromPool(basePool.filter((sl) => sl.lightMode === 'off' || sl.lightMode === 'dim'));
+      if (hit) return hit;
+    }
+    if (preferCurtain) {
+      const hit = pickFromPool(basePool.filter((sl) => sl.hasCurtain));
+      if (hit) return hit;
+    }
+    const anyPre = pickFromPool(basePool);
+    if (anyPre) return anyPre;
+  }
+
+  const minWinY = (world.state.groundY ?? -7.5) + 1.4;
+  const tryBuildings = (cand) => {
+    if (!cand.length) return null;
+    for (let k = 0; k < 64; k++) {
+      const b = pick(cand);
+      const c = Math.floor(Math.random() * b.cols);
+      const minRow = preferHigh ? Math.floor(b.rows * 0.45) : (b.rows <= 4 ? 0 : 1);
+      const r = minRow + Math.floor(Math.random() * Math.max(1, b.rows - minRow));
+      const key = `${c}:${r}`;
+      if (b.occupied.has(key)) continue;
+      const lx = -b.w / 2 + (c + 0.5) * 3.05;
+      const ly = -b.h / 2 + (r + 0.5) * 3.55;
+      const lz = b.d / 2 + 0.46;
+      const wp = new THREE.Vector3(lx, ly, lz).applyMatrix4(b.matrixWorld);
+      if (wp.y < minWinY) continue;
+      if (!hasLos(wp)) continue;
+      return { b, key, wp, isStreet: false };
+    }
+    return null;
+  };
+
+  if (preferredBuilding && preferredBuilding.cols) {
+    const sameB = tryBuildings([preferredBuilding]);
+    if (sameB) return sameB;
+  }
+  const cand = world.state.buildings.filter((b) => b.dist <= maxDist);
+  return tryBuildings(cand);
 }
 
-function placement(preferHigh = false) {
+function placement(preferHigh = false, prePickedSlot = null) {
   if (mode === 'mr') {
     const free = spots.filter((s) => !s.busy);
     if (!free.length) return null;
@@ -1409,40 +1527,122 @@ function placement(preferHigh = false) {
     const frame = new THREE.Mesh(world.charAssets.G.mrFrame, world.charAssets.M.mrFrame);
     frame.position.z = -0.05;
     root.add(frame);
-    return { root, release: () => { sp.busy = false; } };
+    return { root, release: () => { sp.busy = false; }, building: null, isStreet: false, windowSlot: null };
   }
-  const s = pickSlot(L.maxDist, preferHigh);
+  const s = prePickedSlot || pickSlot(L.maxDist, preferHigh);
   if (!s) return null;
+  if (s.isStreet && s.streetSpot) {
+    s.streetSpot.occupied = true;
+    const root = new THREE.Group();
+    root.position.copy(s.wp);
+    root.rotation.y = s.streetSpot.yaw || 0;
+    targetsGroup.add(root);
+    return { root, release: () => { s.streetSpot.occupied = false; }, building: s.b, isStreet: true, windowSlot: null };
+  }
+  if (s.windowSlot) {
+    const ws = s.windowSlot;
+    ws.occupied = true;
+    ws.b.occupied.add(ws.key);
+    const root = new THREE.Group();
+    root.position.copy(ws.wp);
+    root.quaternion.copy(ws.quat);
+    targetsGroup.add(root);
+    return {
+      root,
+      release: () => {
+        ws.occupied = false;
+        ws.b.occupied.delete(ws.key);
+      },
+      building: ws.b,
+      isStreet: false,
+      windowSlot: ws
+    };
+  }
   s.b.occupied.add(s.key);
   const root = new THREE.Group();
   root.position.copy(s.wp);
   root.quaternion.setFromRotationMatrix(s.b.matrixWorld);
   targetsGroup.add(root);
-  return { root, release: () => s.b.occupied.delete(s.key) };
+  return { root, release: () => s.b.occupied.delete(s.key), building: s.b, isStreet: false, windowSlot: null };
 }
 
-function spawn(type) {
-  const pl = placement(type === 'ace');
+function spawn(type, prePickedSlot = null, persistent = false, role = 'sniper', spawnOpts = {}) {
+  const pl = placement(type === 'ace', prePickedSlot);
   if (!pl) return false;
-  const parts = world.buildCharacterInto(pl.root, type, world.charAssets, glowTex, mode === 'mr', activeFaction, pbr);
+  const effRole = type === 'enemy' ? role : type === 'ace' ? 'ace' : 'civ';
+  const parts = world.buildCharacterInto(pl.root, type, world.charAssets, glowTex, mode === 'mr', activeFaction, pbr, {
+    isStreet: pl.isStreet,
+    role: effRole,
+    hasPrebuiltWindow: !!pl.windowSlot
+  });
+  const stanceMode = persistent && type === 'enemy' ? (spawnOpts.stanceMode || 'popout') : 'popout';
+  let hideX = parts.fig.position.x;
+  let hideZ = parts.fig.position.z;
+  let hideScaleY = 0.35;
+  if (stanceMode === 'posted_hidden') {
+    if (pl.windowSlot?.curtainSide === 'left') {
+      hideX = -0.36;
+      hideZ = -0.05;
+      hideScaleY = 0.90;
+    } else if (pl.windowSlot?.curtainSide === 'right') {
+      hideX = 0.36;
+      hideZ = -0.05;
+      hideScaleY = 0.90;
+    } else if (pl.isStreet) {
+      hideX = (Math.random() - 0.5) * 0.28;
+      hideZ = 0.04;
+      hideScaleY = 0.66;
+    } else {
+      hideX = (Math.random() < 0.5 ? -0.34 : 0.34);
+      hideZ = -0.04;
+      hideScaleY = 0.72;
+    }
+  }
   const t = {
     type,
+    role: effRole,
+    stanceMode,
+    persistent: !!persistent,
+    isStreet: !!pl.isStreet,
+    windowSlot: pl.windowSlot || null,
+    building: pl.building || null,
     root: pl.root,
     fig: parts.fig,
     baseX: parts.fig.position.x,
+    baseY: parts.fig.position.y,
+    baseZ: parts.fig.position.z,
+    hideX,
+    hideZ,
+    hideScaleY,
     phase: Math.random() * Math.PI * 2,
     release: pl.release,
-    state: 'in',
+    state: persistent ? 'cover' : 'in',
     t: 0,
     dur: 0,
+    burstLeft: 0,
+    burstCd: 0,
     ht: parts.ht,
     hh: parts.hh,
     gun: parts.gun,
     glint: parts.glint,
     arm: parts.arm,
     mixer: parts.mixer,
-    rootLock: parts.rootLock
+    rootLock: parts.rootLock,
+    glassPane: pl.windowSlot ? pl.windowSlot.glassPane : (parts.glassPane || null),
+    frameMesh: parts.frameMesh || null
   };
+  if (persistent) {
+    if (stanceMode === 'posted_hidden') {
+      t.fig.visible = true;
+      t.fig.scale.y = hideScaleY;
+      t.fig.position.x = hideX;
+      t.fig.position.z = hideZ;
+    } else {
+      t.fig.visible = false;
+      t.fig.scale.y = 0.35;
+    }
+  }
+  if (t.glassPane && !t.windowSlot) t.glassPane.userData.target = t;
   t.ht.userData.t = t;
   t.hh.userData.t = t;
   t.hh.userData.head = true;
@@ -1450,6 +1650,41 @@ function spawn(type) {
   rebuildRay();
   if (type === 'ace' && aceState) aceState.target = t;
   return t;
+}
+
+function spawnFixedEnemyRoster(count) {
+  const baseRoles = (activeOp?.roles || L.roles || []).slice();
+  const hasStreet = (world.state.streetSpots?.length || 0) > 0;
+  const streetGoal = hasStreet ? Math.max(1, Math.min(world.state.streetSpots.length, Math.round(count * 0.45))) : 0;
+
+  const assignedRoles = [];
+  for (let i = 0; i < count; i++) assignedRoles.push(baseRoles[i] || 'sniper');
+  assignedRoles.sort((a, b) => (a === 'spotter' ? -1 : b === 'spotter' ? 1 : 0));
+
+  let spotterBuilding = null;
+  let streetUsed = 0;
+  let spawned = 0;
+  for (let i = 0; i < count; i++) {
+    const role = assignedRoles[i];
+    const wantStreet = hasStreet && role !== 'spotter' && streetUsed < streetGoal && (i % 2 === 0 || (count - i) <= (streetGoal - streetUsed));
+    // Mix natural tactical stances: posted_hidden (partially behind curtains/cover), shadow_ambush (dark windows), and popout
+    const stanceMode = i % 3 === 1 ? 'posted_hidden' : i % 4 === 2 ? 'shadow_ambush' : 'popout';
+    const slot =
+      pickSlot(L.maxDist, false, {
+        preferStreet: wantStreet,
+        preferredBuilding: role === 'sniper' && !wantStreet ? spotterBuilding : null,
+        preferDark: stanceMode === 'shadow_ambush',
+        preferCurtain: stanceMode === 'posted_hidden'
+      }) || pickSlot(999, false, { preferStreet: false });
+    if (!slot) break;
+    if (slot.isStreet) streetUsed++;
+    const t = spawn('enemy', slot, true, role, { stanceMode });
+    if (!t) break;
+    if (role === 'spotter' && !t.isStreet && t.building) spotterBuilding = t.building;
+    t.dur = i < L.conc ? 0.55 + i * 0.85 : 2.2 + i * 1.1;
+    spawned++;
+  }
+  return spawned;
 }
 
 function removeTarget(t) {
@@ -1475,23 +1710,55 @@ function updateTargets(dt) {
 
   for (const t of targets.slice()) {
     t.t += dt;
-    if (t.mixer) t.mixer.update(dt);
-    if (t.rootLock?.hipsBone) {
+    if (t.mixer && t.state !== 'cover') t.mixer.update(dt);
+    if (t.rootLock?.hipsBone && t.state !== 'cover') {
       t.rootLock.hipsBone.position.x = t.rootLock.restHipsX;
       t.rootLock.hipsBone.position.z = t.rootLock.restHipsZ;
     }
 
-    if (t.state === 'in') {
+    const boosted = !!(t.building && t.building.spotterBoostUntil > time);
+
+    if (t.state === 'cover') {
+      if (t.stanceMode === 'posted_hidden') {
+        t.fig.visible = true;
+        t.fig.position.x += (t.hideX - t.fig.position.x) * Math.min(1, dt * 8);
+        t.fig.position.z += (t.hideZ - t.fig.position.z) * Math.min(1, dt * 8);
+        t.fig.scale.y = t.hideScaleY + Math.sin(t.t * 1.4 + t.phase) * 0.015;
+        t.fig.rotation.y = Math.sin(t.t * 0.9 + t.phase) * 0.14;
+      } else {
+        t.fig.visible = false;
+      }
+      if (t.glint) t.glint.visible = false;
+      if ((decoyUp || boosted) && t.type === 'enemy' && countExposedEnemies() < L.conc) {
+        t.dur = Math.min(t.dur, t.t + (decoyUp ? 0.35 : 0.65));
+      }
+      if (t.t >= t.dur && (t.type !== 'enemy' || countExposedEnemies() < L.conc)) {
+        t.state = 'in';
+        t.t = 0;
+        t.fig.visible = true;
+        if (t.stanceMode !== 'posted_hidden') t.fig.scale.y = 0.35;
+        rebuildRay();
+      }
+    } else if (t.state === 'in') {
       const k = Math.min(1, t.t / 0.38);
-      t.fig.scale.y = 0.35 + 0.65 * k;
-      t.fig.position.x = t.baseX + (1 - k) * (t.baseX >= 0 ? 0.32 : -0.32);
+      if (t.stanceMode === 'posted_hidden') {
+        t.fig.scale.y = t.hideScaleY + (0.94 - t.hideScaleY) * k;
+        t.fig.position.x = THREE.MathUtils.lerp(t.hideX, t.baseX * 0.55, k);
+        t.fig.position.z = THREE.MathUtils.lerp(t.hideZ, t.baseZ, k);
+      } else {
+        t.fig.scale.y = 0.35 + 0.65 * k;
+        t.fig.position.x = t.baseX + (1 - k) * (t.baseX >= 0 ? 0.32 : -0.32);
+        t.fig.position.z = t.baseZ;
+      }
       if (k >= 1) {
         t.state = 'idle';
         t.t = 0;
         if (t.type === 'decoy') t.dur = rand(7.0, 12.0);
         else if (t.type === 'ace') t.dur = rand(0.9, 1.8);
-        else if (t.type === 'enemy') t.dur = rand(L.idleT[0], L.idleT[1]);
-        else t.dur = rand(3.8, 7.8);
+        else if (t.type === 'enemy') {
+          const baseIdle = rand(L.idleT[0], L.idleT[1]);
+          t.dur = boosted ? baseIdle * 0.6 : baseIdle;
+        } else t.dur = rand(3.8, 7.8);
       }
     } else if (t.state === 'idle') {
       if (t.type === 'decoy') {
@@ -1513,7 +1780,7 @@ function updateTargets(dt) {
         t.fig.rotation.y = Math.cos(t.t * 1.35 + t.phase) * 0.35;
       }
 
-      if (decoyUp && (t.type === 'enemy' || t.type === 'ace')) {
+      if (decoyUp && (t.type === 'enemy' || t.type === 'ace') && t.role !== 'spotter') {
         t.state = 'aim';
         t.t = 0;
         t.dur = t.type === 'ace' ? (aceState ? aceState.def.aimT : 2.3) : Math.min(L.aimT, 2.2);
@@ -1524,8 +1791,14 @@ function updateTargets(dt) {
         if (t.type === 'enemy' || t.type === 'ace') {
           t.state = 'aim';
           t.t = 0;
-          t.dur = t.type === 'ace' && aceState ? aceState.def.aimT : L.aimT;
-          sfx.cock(targetPos(t));
+          if (t.role === 'spotter') {
+            t.dur = 2.4;
+            sfx.spotterPing(targetPos(t));
+          } else {
+            const rawAim = t.type === 'ace' && aceState ? aceState.def.aimT : t.role === 'suppressor' ? L.aimT * 0.85 : L.aimT;
+            t.dur = boosted ? rawAim * 0.58 : rawAim;
+            sfx.cock(targetPos(t));
+          }
         } else {
           t.state = 'out';
           t.t = 0;
@@ -1543,32 +1816,89 @@ function updateTargets(dt) {
       const aimPitch = THREE.MathUtils.clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.55);
       if (t.gun) t.gun.rotation.set(aimPitch, -0.14, 0);
 
-      t.glint.visible = true;
-      t.glint.material.opacity = Math.min(1, t.t / 0.32) * (0.68 + 0.32 * Math.sin(t.t * 16));
-      const gSc = 2.2 + 0.9 * (0.5 + 0.5 * Math.sin(t.t * 14));
-      t.glint.scale.set(gSc, gSc, 1);
+      const isShadowAmbush = t.stanceMode === 'shadow_ambush';
+      const showGlint = !isShadowAmbush || t.t >= t.dur * 0.35;
+      t.glint.visible = showGlint;
+      if (showGlint) {
+        const glintMul = isShadowAmbush ? 0.68 : 1.0;
+        t.glint.material.opacity = glintMul * Math.min(1, t.t / 0.32) * (0.68 + 0.32 * Math.sin(t.t * (t.role === 'spotter' ? 10 : 16)));
+        const gSc = ((t.role === 'suppressor' ? 2.45 : 2.2) + 0.9 * (0.5 + 0.5 * Math.sin(t.t * 14))) * glintMul;
+        t.glint.scale.set(gSc, gSc, 1);
+      }
 
       if (t.t >= t.dur) {
-        enemyFire(t);
+        if (t.role === 'spotter') {
+          if (t.building) t.building.spotterBoostUntil = time + 5.5;
+          if (time - lastSpotterToastT > 4.0) {
+            lastSpotterToastT = time;
+            toast('🔭 ¡Observador marcó tu posición! Tiran más rápido', 'bad');
+          }
+          t.state = 'out';
+          t.t = 0;
+          t.glint.visible = false;
+        } else if (t.role === 'suppressor') {
+          t.state = 'burst';
+          t.t = 0;
+          t.burstLeft = 5;
+          t.burstCd = 0;
+          t.glint.visible = true;
+        } else {
+          enemyFire(t, false);
+          t.state = 'out';
+          t.t = 0;
+          t.glint.visible = false;
+        }
+      }
+    } else if (t.state === 'burst') {
+      t.glint.visible = true;
+      t.burstCd -= dt;
+      if (t.burstCd <= 0 && t.burstLeft > 0) {
+        enemyFire(t, true);
+        t.burstLeft--;
+        t.burstCd = 0.17;
+      }
+      if (t.burstLeft <= 0) {
+        t.state = 'reload';
+        t.t = 0;
+        t.dur = 2.7;
+        t.glint.visible = false;
+      }
+    } else if (t.state === 'reload') {
+      if (t.gun) t.gun.rotation.set(0.32 + Math.sin(t.t * 8) * 0.08, 0.15, 0);
+      if (t.t >= t.dur) {
         t.state = 'out';
         t.t = 0;
-        t.glint.visible = false;
       }
     } else if (t.state === 'out') {
       const k = 1 - Math.min(1, t.t / 0.3);
-      t.fig.scale.y = 0.35 + 0.65 * k;
-      t.fig.position.x += (t.baseX >= 0 ? 0.35 : -0.35) * dt * 2.2;
+      if (t.stanceMode === 'posted_hidden') {
+        t.fig.scale.y = t.hideScaleY + (0.94 - t.hideScaleY) * k;
+        t.fig.position.x = THREE.MathUtils.lerp(t.hideX, t.baseX * 0.55, k);
+        t.fig.position.z = THREE.MathUtils.lerp(t.hideZ, t.baseZ, k);
+      } else {
+        t.fig.scale.y = 0.35 + 0.65 * k;
+        t.fig.position.x += (t.baseX >= 0 ? 0.35 : -0.35) * dt * 2.2;
+      }
       if (k <= 0) {
-        const wasAce = t.type === 'ace';
-        removeTarget(t);
-        if (wasAce && aceState && !aceState.defeated) {
-          aceState.timer = aceState.def.relocateT;
+        if (t.persistent) {
+          t.state = 'cover';
+          t.t = 0;
+          t.dur = boosted ? rand(1.4, 2.5) : rand(2.2, 4.0);
+          t.fig.visible = t.stanceMode === 'posted_hidden';
+          if (t.glint) t.glint.visible = false;
+          rebuildRay();
+        } else {
+          const wasAce = t.type === 'ace';
+          removeTarget(t);
+          if (wasAce && aceState && !aceState.defeated) {
+            aceState.timer = aceState.def.relocateT;
+          }
         }
       }
     } else if (t.state === 'dead') {
       const k = Math.min(1, t.t / 0.48);
       t.fig.rotation.x = -k * 1.35;
-      t.fig.position.y = -1.10 - k * 0.42;
+      t.fig.position.y = t.baseY - k * 0.45;
       if (t.t > 0.95) removeTarget(t);
     }
   }
@@ -1664,6 +1994,121 @@ function clearEnemyTracers() {
   for (let i = 0; i < TRACER_CAP; i++) tracerInst.setMatrixAt(i, _zeroM);
   tracerInst.instanceMatrix.needsUpdate = true;
   tracerInst.userData.hadActive = false;
+}
+
+const SHARD_CAP = 72;
+const shards = [];
+const shardGeo = new THREE.BoxGeometry(0.14, 0.14, 0.015);
+const shardMat = new THREE.MeshStandardMaterial({
+  color: 0xbce3ff,
+  transparent: true,
+  opacity: 0.78,
+  roughness: 0.08,
+  metalness: 0.65
+});
+const shardInst = new THREE.InstancedMesh(shardGeo, shardMat, SHARD_CAP);
+shardInst.frustumCulled = false;
+for (let i = 0; i < SHARD_CAP; i++) shardInst.setMatrixAt(i, _zeroM);
+shardInst.instanceMatrix.needsUpdate = true;
+scene.add(shardInst);
+
+function shatterGlass(pane, hitPoint, shotDir) {
+  if (!pane || pane.userData?.broken) return;
+  pane.userData.broken = true;
+  pane.visible = false;
+  if (pane.userData?.glassInst && pane.userData.glassInstId !== undefined) {
+    pane.userData.glassInst.setMatrixAt(pane.userData.glassInstId, _zeroM);
+    pane.userData.glassInst.instanceMatrix.needsUpdate = true;
+  }
+  const pt = hitPoint ? hitPoint.clone() : pane.getWorldPosition(new THREE.Vector3());
+  const forward = (shotDir ? shotDir.clone() : new THREE.Vector3(0, 0, -1)).normalize();
+  for (let i = 0; i < 14; i++) {
+    if (shards.length >= SHARD_CAP) shards.shift();
+    const v = forward.clone().multiplyScalar(rand(2.5, 6.5));
+    v.x += rand(-3.4, 3.4);
+    v.y += rand(-1.2, 3.8);
+    v.z += rand(-3.4, 3.4);
+    shards.push({
+      pos: pt.clone().add(new THREE.Vector3(rand(-0.28, 0.28), rand(-0.28, 0.28), rand(-0.08, 0.08))),
+      rot: new THREE.Vector3(rand(0, Math.PI), rand(0, Math.PI), rand(0, Math.PI)),
+      v,
+      spin: new THREE.Vector3(rand(-14, 14), rand(-14, 14), rand(-14, 14)),
+      age: 0,
+      life: rand(0.75, 1.25),
+      scale: rand(0.75, 1.55)
+    });
+  }
+  shardInst.userData.hadActive = true;
+  sfx.glassBreak(pt);
+  flashAt(pt, 0xd8f3ff, 0.45, 0.08);
+  rebuildRay();
+}
+
+function clearShards() {
+  shards.length = 0;
+  for (let i = 0; i < SHARD_CAP; i++) shardInst.setMatrixAt(i, _zeroM);
+  shardInst.instanceMatrix.needsUpdate = true;
+  shardInst.userData.hadActive = false;
+}
+
+const DECAL_CAP = 32;
+let decalIdx = 0;
+const decalCanvas = document.createElement('canvas');
+decalCanvas.width = 64;
+decalCanvas.height = 64;
+(() => {
+  const g = decalCanvas.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 3, 32, 32, 28);
+  grad.addColorStop(0.0, 'rgba(12, 10, 9, 0.96)');
+  grad.addColorStop(0.28, 'rgba(28, 24, 21, 0.85)');
+  grad.addColorStop(0.55, 'rgba(218, 206, 186, 0.48)');
+  grad.addColorStop(1.0, 'rgba(218, 206, 186, 0.0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+})();
+const decalTex = new THREE.CanvasTexture(decalCanvas);
+decalTex.colorSpace = THREE.SRGBColorSpace;
+const decalGeo = new THREE.PlaneGeometry(0.24, 0.24);
+const decalMat = new THREE.MeshBasicMaterial({
+  map: decalTex,
+  transparent: true,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -3,
+  polygonOffsetUnits: -6
+});
+const decalInst = new THREE.InstancedMesh(decalGeo, decalMat, DECAL_CAP);
+decalInst.frustumCulled = false;
+for (let i = 0; i < DECAL_CAP; i++) decalInst.setMatrixAt(i, _zeroM);
+decalInst.instanceMatrix.needsUpdate = true;
+scene.add(decalInst);
+
+const _decalNorm = new THREE.Vector3();
+const _decalNormalMat = new THREE.Matrix3();
+const _decalSpinQ = new THREE.Quaternion();
+const _zAxis = new THREE.Vector3(0, 0, 1);
+
+function spawnImpactDecal(point, normal, distM = 10) {
+  if (!point) return;
+  _decalNorm.copy(normal || _zAxis);
+  if (_decalNorm.lengthSq() < 0.001) _decalNorm.set(0, 0, 1);
+  _decalNorm.normalize();
+  _fxQ.setFromUnitVectors(_zAxis, _decalNorm);
+  _decalSpinQ.setFromAxisAngle(_zAxis, Math.random() * Math.PI * 2);
+  _fxQ.multiply(_decalSpinQ);
+  const sc = THREE.MathUtils.clamp(0.85 + distM * 0.018, 0.85, 2.35);
+  _fxS.set(sc, sc, 1);
+  V3.copy(point).addScaledVector(_decalNorm, 0.025);
+  _fxM.compose(V3, _fxQ, _fxS);
+  decalInst.setMatrixAt(decalIdx, _fxM);
+  decalIdx = (decalIdx + 1) % DECAL_CAP;
+  decalInst.instanceMatrix.needsUpdate = true;
+}
+
+function clearDecals() {
+  decalIdx = 0;
+  for (let i = 0; i < DECAL_CAP; i++) decalInst.setMatrixAt(i, _zeroM);
+  decalInst.instanceMatrix.needsUpdate = true;
 }
 
 function ejectShell(originPos, rightDir) {
@@ -1830,6 +2275,7 @@ function explodeAt(point) {
     }
   }
 
+  if (enemiesHit > 0 || aceWasHit) roundHits++;
   if (enemiesHit > 0) {
     kills += enemiesHit;
     const pts = enemiesHit * 115 + (enemiesHit >= 2 ? (enemiesHit - 1) * 75 : 0);
@@ -1963,7 +2409,39 @@ function updateFx(dt) {
     }
   }
 
+  if (shards.length > 0 || shardInst.userData.hadActive) {
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const sh = shards[i];
+      sh.age += dt;
+      sh.v.y -= 9.8 * dt;
+      sh.pos.addScaledVector(sh.v, dt);
+      sh.rot.x += sh.spin.x * dt;
+      sh.rot.y += sh.spin.y * dt;
+      sh.rot.z += sh.spin.z * dt;
+      if (sh.age >= sh.life) shards.splice(i, 1);
+    }
+    for (let i = 0; i < SHARD_CAP; i++) {
+      if (i < shards.length) {
+        const sh = shards[i];
+        const fade = sh.age > sh.life * 0.65 ? Math.max(0.05, (sh.life - sh.age) / (sh.life * 0.35)) : 1;
+        _fxE.set(sh.rot.x, sh.rot.y, sh.rot.z);
+        _fxQ.setFromEuler(_fxE);
+        _fxS.setScalar(sh.scale * fade);
+        _fxM.compose(sh.pos, _fxQ, _fxS);
+        shardInst.setMatrixAt(i, _fxM);
+      } else {
+        shardInst.setMatrixAt(i, _zeroM);
+      }
+    }
+    shardInst.instanceMatrix.needsUpdate = true;
+    shardInst.userData.hadActive = shards.length > 0;
+  }
+
   if (enemyTracers.length > 0 || tracerInst.userData.hadActive) {
+    const liveGlass = (world.state.glassPanes || []).filter((p) => !p.userData?.broken);
+    for (const t of targets) {
+      if (t.glassPane && !t.glassPane.userData?.broken) liveGlass.push(t.glassPane);
+    }
     for (let i = enemyTracers.length - 1; i >= 0; i--) {
       const tr = enemyTracers[i];
       const step = tr.speed * dt;
@@ -1979,13 +2457,28 @@ function updateFx(dt) {
         puffAt(tr.pos.clone(), 0.36, 0xd0c9bc, 0.42, 1.3);
       }
 
+      if (!tr.isDecoy && liveGlass.length > 0 && segLen > 0.02) {
+        coverRay.set(prevPos, tr.dir);
+        coverRay.far = segLen;
+        const gHits = coverRay.intersectObjects(liveGlass, false);
+        for (const gh of gHits) shatterGlass(gh.object, gh.point, tr.dir);
+      }
+
       const blockers = mode === 'mr' ? (world.state.mrOccluders || []) : world.state.occluders;
       if (!tr.isDecoy && blockers.length > 0 && segLen > 0.02) {
         coverRay.set(prevPos, tr.dir);
         coverRay.far = segLen;
         const hits = coverRay.intersectObjects(blockers, false);
         if (hits.length > 0) {
-          const imp = hits[0].point.clone();
+          const hit0 = hits[0];
+          const imp = hit0.point.clone();
+          if (hit0.face?.normal) {
+            _decalNormalMat.getNormalMatrix(hit0.object.matrixWorld);
+            _decalNorm.copy(hit0.face.normal).applyMatrix3(_decalNormalMat);
+          } else {
+            _decalNorm.copy(tr.dir).negate();
+          }
+          spawnImpactDecal(imp, _decalNorm, Math.max(2, imp.distanceTo(eyePos(V1))));
           spawnSparks(imp, 10);
           flashAt(imp, 0xffd27a, 0.85, 0.16);
           puffAt(imp, 0.75, 0xb5ada0, 0.75, 2.0);
@@ -2445,11 +2938,11 @@ function pollGamepads(dt) {
     const fineScale = eyeClose && Math.hypot(lookX, effLookY) < 0.55 ? 0.68 : 1.0;
     const mul = vrTurnMul * fineScale;
     const prevOff = getHeadOffsetXZ(vrYaw);
-    vrYaw -= sx * 5.0 * mul * dt;
+    vrYaw -= sx * 2.7 * mul * dt;
     const nextOff = getHeadOffsetXZ(vrYaw);
     dolly.position.x += prevOff.x - nextOff.x;
     dolly.position.z += prevOff.z - nextOff.z;
-    vrPitch = THREE.MathUtils.clamp(vrPitch - sy * 3.5 * mul * dt, -1.12, 1.12);
+    vrPitch = THREE.MathUtils.clamp(vrPitch - sy * 1.9 * mul * dt, -1.12, 1.12);
     syncVrTurnRig();
     dolly.updateMatrixWorld(true);
   }
@@ -2664,6 +3157,7 @@ function onButton(k, hand = 'right') {
 
 /* ---------------- Audio WebAudio ---------------- */
 let actx = null, master, musicGain, sfxGain, noiseBuf, musicOn = store.get('vr.music', true);
+const opAudio = createOpSoundscapeManager();
 function initAudio() {
   if (!actx) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -2681,6 +3175,7 @@ function initAudio() {
     noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    opAudio.attach(actx, master);
     music.start();
   }
   if (actx.state === 'suspended') {
@@ -2736,7 +3231,7 @@ function filt(type, f, q, dest) {
 const STEP = 60 / 94 / 4;
 const CHORDS = [[57, 60, 64], [57, 60, 64], [53, 57, 60], [52, 56, 59]];
 const music = {
-  timer: null, next: 0, step: 0, intensity: 0,
+  timer: null, next: 0, step: 0, intensity: 0, theme: 'default',
   start() {
     if (this.timer) return;
     this.next = actx.currentTime + 0.1;
@@ -2757,7 +3252,8 @@ const music = {
     }
   },
   play(s, t) {
-    const ch = CHORDS[Math.floor(s / 16)], i = s % 16, I = this.intensity;
+    const chords = OP_MUSIC_CHORDS[this.theme] || CHORDS;
+    const ch = chords[Math.floor(s / 16)], i = s % 16, I = this.intensity;
     if (i === 0) {
       const g = gn(filt('lowpass', 900, 0, musicGain)), d = STEP * 16;
       g.gain.setValueAtTime(0.0001, t);
@@ -2994,6 +3490,50 @@ const sfx = {
     env(g, t, 0.01, 0.32, 0.9);
     const o = osc('sawtooth', 220, t, 1, g);
     o.frequency.exponentialRampToValueAtTime(90, t + 0.9);
+  },
+  glassBreak(pos) {
+    if (!actx) return;
+    const t = actx.currentTime, o = out(pos);
+    const bp = filt('bandpass', 4200, 1.4, o);
+    const gn1 = gn(bp);
+    env(gn1, t, 0.001, 0.72, 0.22);
+    noise(t, 0.24, gn1);
+    [[0, 3200], [0.03, 4450], [0.07, 5600]].forEach(([dt, f]) => {
+      const g = gn(o);
+      env(g, t + dt, 0.001, 0.28, 0.08);
+      osc('triangle', f, t + dt, 0.09, g);
+    });
+  },
+  bulletTime() {
+    if (!actx) return;
+    const t = actx.currentTime;
+    const g = gn(sfxGain);
+    env(g, t, 0.01, 0.45, 0.55);
+    const o = osc('sine', 140, t, 0.58, g);
+    o.frequency.exponentialRampToValueAtTime(44, t + 0.55);
+    const lp = filt('lowpass', 360, 0.8, sfxGain);
+    const glp = gn(lp);
+    env(glp, t, 0.01, 0.25, 0.35);
+    noise(t, 0.38, glp);
+  },
+  spotterPing(pos) {
+    if (!actx) return;
+    const t = actx.currentTime, o = out(pos);
+    [[0, 1680], [0.11, 2100]].forEach(([dt, f]) => {
+      const g = gn(o);
+      env(g, t + dt, 0.002, 0.42, 0.06);
+      osc('sine', f, t + dt, 0.07, g);
+    });
+  },
+  mgBurst(pos) {
+    if (!actx) return;
+    const t = actx.currentTime, o = out(pos);
+    const g = gn(filt('lowpass', 1350, 0, o));
+    env(g, t, 0.001, 0.85, 0.24);
+    noise(t, 0.26, g);
+    const g2 = gn(o);
+    env(g2, t, 0.002, 0.52, 0.16);
+    osc('sine', 98, t, 0.18, g2);
   }
 };
 world.state.onThunder = () => {
@@ -3044,6 +3584,7 @@ function shoot(origin, dir, muzzlePos) {
   if (fireCd > 0) return;
 
   ammo--;
+  roundShots++;
   fireCd = W.fireInterval;
   sfx.shot(W);
   hapticDual(W.rocket ? 1.0 : W.id === 'sniper' || W.id === 'mosin' ? 0.95 : 0.45, W.rocket ? 0.8 : 0.42, W.rocket ? 110 : 55);
@@ -3084,16 +3625,46 @@ function shoot(origin, dir, muzzlePos) {
   ray.far = 1400;
   const hits = ray.intersectObjects(rayList, false);
   let end = origin.clone().addScaledVector(shotDir, 600);
-  if (hits.length) {
-    const h = hits[0];
+  for (const h of hits) {
+    if (h.object.userData?.breakableGlass) {
+      shatterGlass(h.object, h.point, shotDir);
+      continue;
+    }
     end = h.point;
     const t = h.object.userData.t;
-    if (t) onHitTarget(t, !!h.object.userData.head, Math.round(h.distance), h.point);
-    else {
+    if (t) {
+      onHitTarget(t, !!h.object.userData.head, Math.round(h.distance), h.point);
+    } else {
+      if (h.face?.normal) {
+        _decalNormalMat.getNormalMatrix(h.object.matrixWorld);
+        _decalNorm.copy(h.face.normal).applyMatrix3(_decalNormalMat);
+      } else {
+        _decalNorm.copy(shotDir).negate();
+      }
+      spawnImpactDecal(h.point, _decalNorm, Math.round(h.distance));
       puffAt(h.point, 0.5, 0xa39d92, 0.5, 1.6);
       flashAt(h.point, 0xffd28a, 0.25, 0.05);
-      spawnSparks(h.point, 6);
+      spawnSparks(h.point, 8);
+      if (h.object.userData?.isWindowFrame) {
+        for (const tg of targets) {
+          if (tg.glassPane && !tg.glassPane.userData?.broken && tg.glassPane.getWorldPosition(V2).distanceTo(h.point) < 1.35) {
+            shatterGlass(tg.glassPane, h.point, shotDir);
+          }
+        }
+      } else {
+        for (const gp of world.state.glassPanes || []) {
+          if (gp && !gp.userData?.broken && gp.getWorldPosition(V2).distanceTo(h.point) < 1.35) {
+            shatterGlass(gp, h.point, shotDir);
+          }
+        }
+        for (const gp of world.state.cityGlassPanes || []) {
+          if (gp && !gp.userData?.broken && gp.getWorldPosition(V2).distanceTo(h.point) < 1.35) {
+            shatterGlass(gp, h.point, shotDir);
+          }
+        }
+      }
     }
+    break;
   }
   const traceStart = muzzlePos || origin.clone().addScaledVector(shotDir, 0.6).add(new THREE.Vector3(0.08, -0.1, 0));
   addStreak(traceStart, end, W.silenced ? 0x9ef5d8 : 0xffe2a0, 0.075);
@@ -3151,8 +3722,23 @@ function damageAce(t, head, distM = 0) {
   }
 }
 
+function triggerBulletTime(duration = 0.72, reason = 'head') {
+  if (reason !== 'last' && slowMoCd > 0) return;
+  slowMoT = Math.max(slowMoT, duration);
+  slowMoDur = Math.max(slowMoDur, duration);
+  slowMoCd = 2.2;
+  sfx.bulletTime();
+  if (renderer.xr.isPresenting) {
+    hapticDual(0.95, 0.85, 90);
+    setTimeout(() => {
+      if (renderer.xr.isPresenting) hapticDual(0.55, 0.45, 140);
+    }, 120);
+  }
+}
+
 function onHitTarget(t, head, distM = 0, hitPt = null) {
-  if (!(t.state === 'in' || t.state === 'idle' || t.state === 'aim')) return;
+  const isPostedCover = t.state === 'cover' && t.stanceMode === 'posted_hidden';
+  if (!(t.state === 'in' || t.state === 'idle' || t.state === 'aim' || t.state === 'burst' || t.state === 'reload' || isPostedCover)) return;
   if (t.type === 'decoy') {
     sfx.clang(hitPt || targetPos(t));
     flashAt(hitPt || targetPos(t), 0xffe09a, 0.9, 0.14);
@@ -3164,22 +3750,34 @@ function onHitTarget(t, head, distM = 0, hitPt = null) {
     return;
   }
   if (t.type === 'ace') {
+    roundHits++;
     streak++;
     damageAce(t, head, distM);
     updateHUD();
     return;
   }
   if (t.type === 'enemy') {
+    roundHits++;
     kills++;
     streak++;
     const mult = streak >= 6 ? 2.5 : streak >= 4 ? 2.0 : streak >= 2 ? 1.5 : streak >= 1 ? 1.25 : 1.0;
     const basePts = head ? W.headPts : W.bodyPts;
-    const pts = Math.round(basePts * mult);
+    const roleBonus = (t.role === 'spotter' ? 60 : t.role === 'suppressor' ? 70 : 0) + (isPostedCover ? 35 : 0);
+    const pts = Math.round((basePts + roleBonus) * mult);
     score += pts;
-    if (head && distM >= 95) slowMoT = Math.max(slowMoT, 0.32);
+    if (t.role === 'spotter' && t.building) t.building.spotterBoostUntil = 0;
+    if (head) triggerBulletTime(distM >= 45 ? 0.8 : 0.65, 'head');
+    else if (distM >= 52) triggerBulletTime(0.68, 'long');
     const distTag = distM > 0 ? ` · ${distM} m` : '';
     const multTag = mult > 1 ? ` ×${mult}` : '';
-    toast(head ? `🎯 Cabeza (${kills}/${L.kills})${distTag}${multTag} · +${pts}` : `Neutralizado (${kills}/${L.kills})${distTag}${multTag} · +${pts}`);
+    const rolePrefix = isPostedCover
+      ? '👁️ ¡Apostado detectado! '
+      : t.role === 'spotter'
+        ? '🔭 ¡Observador abatido! '
+        : t.role === 'suppressor'
+          ? '🔥 ¡Ametrallador abatido! '
+          : '';
+    toast(head ? `${rolePrefix}🎯 Cabeza (${kills}/${L.kills})${distTag}${multTag} · +${pts}` : `${rolePrefix}Neutralizado (${kills}/${L.kills})${distTag}${multTag} · +${pts}`);
     sfx.hit(head);
     t.state = 'dead';
     t.t = 0;
@@ -3211,7 +3809,10 @@ function checkVictory() {
       return;
     }
     updateHUD();
-    levelComplete();
+    if (pendingVictoryT <= 0 && state === 'playing') {
+      triggerBulletTime(0.88, 'last');
+      pendingVictoryT = 0.82;
+    }
   }
 }
 
@@ -3225,7 +3826,7 @@ function isPointBlockedFrom(fromPos, targetPt, blockers) {
   return hits.length && hits[0].distance < dist - 0.14 ? hits[0] : null;
 }
 
-function enemyFire(t) {
+function enemyFire(t, isSuppressive = false) {
   const winPos = targetPos(t);
   const pd = world.state.playerDecoy;
   const eye = eyePos(new THREE.Vector3());
@@ -3238,9 +3839,10 @@ function enemyFire(t) {
 
   flashAt(muzzleOrigin, 0xffe082, 3.8, 0.22);
   puffAt(muzzleOrigin, 1.85, 0xd8d2c6, 2.3, 2.5);
-  sfx.distant(winPos);
+  if (isSuppressive) sfx.mgBurst(winPos);
+  else sfx.distant(winPos);
 
-  if (pd && pd.raised && decoyActiveT > 0 && mode !== 'mr') {
+  if (!isSuppressive && pd && pd.raised && decoyActiveT > 0 && mode !== 'mr') {
     const blockers = world.state.occluders;
     if (!isPointBlockedFrom(muzzleOrigin, pd.worldPos, blockers)) {
       spawnEnemyTracer(muzzleOrigin, pd.worldPos, 0, true);
@@ -3249,24 +3851,27 @@ function enemyFire(t) {
       puffAt(muzzleOrigin, 2.1, 0xd8d3ca, 3.6, 2.6);
       pd.raised = false;
       decoyActiveT = 0;
+      roundDecoyBaited++;
       toast('🪖 ¡Mordió el señuelo! ¡Mirá el humo en su ventana!');
       radioSay('decoyBait');
       return;
     }
   }
 
-  const aimTarget = eye.clone().add(new THREE.Vector3(rand(-0.08, 0.08), rand(-0.06, 0.06), rand(-0.08, 0.08)));
-  const chance = t.type === 'ace' ? Math.min(0.92, L.hitChance + 0.16) : L.hitChance;
+  const spread = isSuppressive ? 0.28 : 0.08;
+  const aimTarget = eye.clone().add(new THREE.Vector3(rand(-spread, spread), rand(-0.08, 0.08), rand(-spread, spread)));
+  const chance = isSuppressive ? L.hitChance * 0.42 : (t.type === 'ace' ? Math.min(0.92, L.hitChance + 0.16) : L.hitChance);
   spawnEnemyTracer(muzzleOrigin, aimTarget, chance, false);
 }
 
 function playerHit(customMsg) {
   lives--;
+  roundDamageTaken++;
   streak = 0;
   hurtT = 0.62;
   sfx.hurt();
   hapticDual(1, 0.65, 240);
-  toast(customMsg || `💥 Te dieron · Vidas ${lives}/3`, 'bad');
+  toast(customMsg || `💥 Te dieron · Vidas ${lives}/${maxLives}`, 'bad');
   updateHUD();
   if (lives <= 0) fail('Te alcanzaron demasiados disparos');
 }
@@ -3700,6 +4305,8 @@ window.__vr = {
   detectPixels,
   setMirrorMode: (m) => world.setMirrorMode(m),
   setExposureAndTemp: (e, t) => world.setExposureAndTemp(e, t),
+  triggerOpAudio: (evName) => opAudio.triggerNow(evName),
+  opAudioProfile: () => opAudio.getProfile(),
   getStats: () => ({
     ...perfStats,
     mirrorMode: world.state.mirrorMode,
@@ -3861,6 +4468,9 @@ function prepareScene(mapId, skyKey, seedNum, faction) {
     builtTime = skyKey;
   }
   world.setSplatActive(splatEnv.isActive());
+  const soundProfile = activeOp?.id || (mapId === 'mostar' ? 'mostar' : 'urban');
+  opAudio.setProfile(soundProfile, world.state);
+  music.theme = activeOp?.id || (mapId === 'mostar' ? 'mostar' : 'default');
   rebuildRay();
 }
 
@@ -3928,6 +4538,7 @@ function computeMissionWind() {
     if (id === 'finlandia') return -2.8;
     if (id === 'desierto') return 3.4;
     if (id === 'noir') return 2.1;
+    if (id === 'mostar') return 1.8;
     return -1.6;
   }
   if (levelIdx === 0) return 0;
@@ -3938,6 +4549,8 @@ function startPlay() {
   for (const rk of rockets.slice()) scene.remove(rk.grp);
   rockets.length = 0;
   clearEnemyTracers();
+  clearShards();
+  clearDecals();
   shells.length = 0;
   sparks.length = 0;
   shellInst.userData.hadActive = true;
@@ -3968,7 +4581,8 @@ function startPlay() {
   }
 
   kills = 0;
-  lives = 3;
+  maxLives = L.lives || 3;
+  lives = maxLives;
   civMistakes = 0;
   streak = 0;
   currentRangeM = 0;
@@ -3977,6 +4591,16 @@ function startPlay() {
   reloading = false;
   fireCd = 0;
   slowMoT = 0;
+  slowMoDur = 0;
+  slowMoCd = 0;
+  pendingVictoryT = 0;
+  roundShots = 0;
+  roundHits = 0;
+  roundDamageTaken = 0;
+  roundDecoyBaited = 0;
+  roundTime = 0;
+  lastSpotterToastT = -10;
+  $('slowmo')?.classList.remove('on');
   decoyActiveT = 0;
   decoyCdT = 0;
   breathStamina = 3.5;
@@ -3996,11 +4620,44 @@ function startPlay() {
   }
   updateBossUI();
 
+  for (const gp of world.state.glassPanes || []) {
+    if (gp) {
+      gp.visible = !world.state.splatActive && !world.state.externalMapActive;
+      gp.userData.broken = false;
+    }
+  }
+  const glassInstSet = new Set();
+  for (const gp of world.state.cityGlassPanes || []) {
+    if (gp) {
+      gp.visible = !world.state.splatActive && !world.state.externalMapActive;
+      gp.userData.broken = false;
+      if (gp.userData.glassInst && gp.userData.glassMatrix && gp.userData.glassInstId !== undefined) {
+        gp.userData.glassInst.setMatrixAt(gp.userData.glassInstId, gp.userData.glassMatrix);
+        glassInstSet.add(gp.userData.glassInst);
+      }
+    }
+  }
+  for (const gi of glassInstSet) {
+    gi.instanceMatrix.needsUpdate = true;
+  }
+  if (mode !== 'mr') {
+    const spawnedCount = spawnFixedEnemyRoster(L.kills);
+    if (spawnedCount > 0 && spawnedCount !== L.kills) {
+      L = { ...L, kills: spawnedCount };
+    }
+    rebuildRay();
+  }
+
   if (gameMode === 'ops' || sel === 0) score = 0;
   levelStartScore = score;
   state = 'playing';
   vrAction = null;
   alertMesh.visible = false;
+  initAudio();
+  const soundProfile = activeOp?.id || (activeMapId === 'mostar' ? 'mostar' : 'urban');
+  opAudio.setProfile(soundProfile, world.state);
+  opAudio.setPlaying(true);
+  music.theme = activeOp?.id || (activeMapId === 'mostar' ? 'mostar' : 'default');
   music.intensity = gameMode === 'ops' ? 3 : Math.min(4, sel + 1);
 
   document.body.classList.add('in-play');
@@ -4012,17 +4669,18 @@ function startPlay() {
   drawVrHelpBtn();
   updateHUD();
   if (activeOp) {
-    toast(`${activeOp.icon} ${activeOp.name} · ${L.kills} objetivos`);
+    toast(`${activeOp.icon} ${activeOp.name} · ${L.kills} enemigos${aceState ? ' + As rival' : ''}`);
     radioSay('start');
   } else {
-    toast(`🎯 ${L.kills} tiradores · Arriba der.: ❓ AYUDA`);
+    toast(`🎯 ${L.kills} enemigos en posiciones fijas · Nivel ${levelIdx + 1}`);
   }
 }
 
 function endPlayUI() {
+  opAudio.setPlaying(false);
   document.body.classList.remove('in-play');
   $('hud').hidden = true;
-  if ($('helpFab')) $('helpFab').hidden = true;
+  if ($('topLeftBar')) $('topLeftBar').hidden = true;
   if ($('helpDialog')?.open) $('helpDialog').close();
   if ($('objHint')) $('objHint').hidden = true;
   vrInfoCard.visible = false;
@@ -4055,8 +4713,39 @@ function hideActive() {
   clearEnemyTracers();
 }
 
+function evaluateRoundMedals() {
+  const parTime = L.parTime || (26 + L.kills * 9 + (aceState ? 18 : 0));
+  const list = [
+    { id: 'no_damage', icon: '🛡️', name: 'Sin daño', hint: '0 heridas ni civiles', earned: roundDamageTaken === 0 && civMistakes === 0 },
+    { id: 'perfect_acc', icon: '🎯', name: '100% precisión', hint: 'Sin errar disparos', earned: roundShots > 0 && roundHits >= roundShots },
+    { id: 'decoy_master', icon: '🪖', name: 'Señuelo táctico', hint: 'Atraer fuego con casco', earned: roundDecoyBaited > 0 },
+    { id: 'fast_round', icon: '⚡', name: 'Ronda rápida', hint: `< ${parTime}s (${Math.round(roundTime)}s)`, earned: roundTime <= parTime }
+  ];
+  const key = gameMode === 'ops' && activeOp ? `ops:${activeOp.id}` : `camp:${levelIdx}`;
+  const prev = Array.isArray(earnedMedals[key]) ? earnedMedals[key] : [];
+  const merged = new Set(prev);
+  for (const m of list) if (m.earned) merged.add(m.id);
+  earnedMedals[key] = Array.from(merged);
+  store.set('vr.medals', earnedMedals);
+  return list;
+}
+
+function renderMedalsHtml(list) {
+  return `<div class="medals-row">${list.map((m) => `<span class="medal-pill${m.earned ? '' : ' off'}" title="${m.hint}">${m.icon} ${m.name}</span>`).join('')}</div>`;
+}
+
+const MEDAL_ICONS = { no_damage: '🛡️', perfect_acc: '🎯', decoy_master: '🪖', fast_round: '⚡' };
+function formatStoredMedals(key) {
+  const arr = earnedMedals[key];
+  if (!Array.isArray(arr) || !arr.length) return '';
+  return arr.map((id) => MEDAL_ICONS[id] || '').join('');
+}
+
 function levelComplete() {
   state = 'done';
+  pendingVictoryT = 0;
+  slowMoT = 0;
+  $('slowmo')?.classList.remove('on');
   hideActive();
   sfx.win();
   endPlayUI();
@@ -4065,6 +4754,11 @@ function levelComplete() {
     store.set('vr.best', best);
   }
   music.intensity = 1;
+
+  const roundMedals = evaluateRoundMedals();
+  const medalsHtml = renderMedalsHtml(roundMedals);
+  const earnedIcons = roundMedals.filter((m) => m.earned).map((m) => `${m.icon} ${m.name}`).join(' · ');
+  const vrMedalLine = earnedIcons ? `Medallas: ${earnedIcons}` : 'Sin medallas nuevas en esta ronda';
 
   if (gameMode === 'ops' && activeOp) {
     const stars = lives === 3 && civMistakes === 0 ? 3 : lives >= 2 ? 2 : 1;
@@ -4082,8 +4776,8 @@ function levelComplete() {
 
     showCard(
       `<p class="eyebrow">Operación Especial Superada · ${activeOp.era}</p>
-       <h2 class="card-h">${activeOp.name}</h2>${unlockHtml}
-       <div class="stats"><div><b>${starStr}</b><small>Calificación</small></div><div><b>${score}</b><small>Puntos</small></div><div><b>${lives}/3</b><small>Vidas</small></div></div>
+       <h2 class="card-h">${activeOp.name}</h2>${unlockHtml}${medalsHtml}
+       <div class="stats"><div><b>${starStr}</b><small>Calificación</small></div><div><b>${score}</b><small>Puntos</small></div><div><b>${lives}/${maxLives}</b><small>Vidas</small></div></div>
        <p class="lead dim">${activeOp.radio.win[1]}</p>`,
       [
         {
@@ -4101,7 +4795,7 @@ function levelComplete() {
       ],
       'OPERACIÓN COMPLETADA',
       `${activeOp.name.toUpperCase()} · ${starStr}`,
-      [`Puntos ${score} · Vidas ${lives}/3`, newlyUnlocked ? `DESBLOQUEADO: ${newlyUnlocked.name}` : `Próxima: ${nextOp.name}`],
+      [`Puntos ${score} · Vidas ${lives}/${maxLives}`, vrMedalLine, newlyUnlocked ? `DESBLOQUEADO: ${newlyUnlocked.name}` : `Próxima: ${nextOp.name}`],
       newlyUnlocked ? `ARMA DESBLOQUEADA: ${newlyUnlocked.name.toUpperCase()}` : '',
       hasNext ? 'siguiente operación' : 'rejugar',
       () => {
@@ -4135,12 +4829,12 @@ function levelComplete() {
 
   if (last) {
     showCard(
-      `<p class="eyebrow">Ciudad asegurada · ${MAPS[mapIdx].name}</p><h2 class="card-h">Terminaste las cinco noches</h2>${unlockHtml}
+      `<p class="eyebrow">Ciudad asegurada · ${MAPS[mapIdx].name}</p><h2 class="card-h">Terminaste la campaña</h2>${unlockHtml}${medalsHtml}
        <div class="stats"><div><b>${score}</b><small>Puntos</small></div><div><b>${best}</b><small>Récord</small></div><div><b>${lives}</b><small>Vidas</small></div></div>`,
       [{ label: 'Jugar de nuevo', primary: true, fn: () => { sel = 0; startPlay(); } }, { label: 'Menú y Operaciones', fn: showMenu }],
       'CIUDAD ASEGURADA',
       'CAMPAÑA COMPLETA',
-      [`Puntos ${score} · Récord ${best}`, `Vidas restantes: ${lives}/3`],
+      [`Puntos ${score} · Récord ${best}`, `Vidas restantes: ${lives}/${maxLives}`, vrMedalLine],
       unlockVR,
       'jugar de nuevo',
       () => {
@@ -4152,13 +4846,13 @@ function levelComplete() {
   } else {
     const n = levelIdx + 2;
     showCard(
-      `<p class="eyebrow">Nivel ${levelIdx + 1} superado · ${MAPS[mapIdx].name}</p><h2 class="card-h">${LEVELS[levelIdx].name}</h2>${unlockHtml}
+      `<p class="eyebrow">Nivel ${levelIdx + 1} superado · ${MAPS[mapIdx].name}</p><h2 class="card-h">${LEVELS[levelIdx].name}</h2>${unlockHtml}${medalsHtml}
        <div class="stats"><div><b>${score}</b><small>Puntos</small></div><div><b>${lives}</b><small>Vidas</small></div><div><b>${n}</b><small>Sigue</small></div></div>
        <p class="lead dim">Próximo: ${LEVELS[n - 1].name}. Podés seguir con ${W.icon} ${W.name} o volver al menú.</p>`,
       [{ label: 'Siguiente nivel', primary: true, fn: startPlay }, { label: 'Menú / Cambiar arma', fn: showMenu }],
       `NIVEL ${levelIdx + 1} SUPERADO`,
       LEVELS[levelIdx].name.toUpperCase(),
-      [`Puntos ${score} · Vidas ${lives}/3`, `Próximo: Nivel ${n} · ${LEVELS[n - 1].name}`],
+      [`Puntos ${score} · Vidas ${lives}/${maxLives}`, `Próximo: Nivel ${n} · ${LEVELS[n - 1].name}`, vrMedalLine],
       unlockVR,
       'siguiente nivel',
       startPlay,
@@ -4233,6 +4927,7 @@ function showMenu() {
   endPlayUI();
   hideActive();
   music.intensity = 0;
+  music.theme = 'default';
   $('card').hidden = true;
   $('menu').hidden = false;
 
@@ -4247,6 +4942,7 @@ function showMenu() {
     SPECIAL_OPS.forEach((op, i) => {
       const st = opsStars[op.id] || 0;
       const starBadge = st > 0 ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'SIN JUGAR';
+      const opMedals = formatStoredMedals(`ops:${op.id}`);
       const sig = WEAPONS.find((w) => w.id === op.weaponId);
       const b = document.createElement('button');
       b.type = 'button';
@@ -4257,7 +4953,7 @@ function showMenu() {
         <div class="op-title">${op.name}</div>
         <div class="op-sub">${op.subtitle}</div>
         <div class="op-desc">${op.desc}</div>
-        <div class="op-meta"><span class="tag">${sig ? `${sig.icon} ${sig.name}` : ''}</span>${op.ace ? `<span class="tag warn">Duelo: ${op.ace.name}</span>` : ''}</div>`;
+        <div class="op-meta"><span class="tag">${sig ? `${sig.icon} ${sig.name}` : ''}</span>${op.ace ? `<span class="tag warn">Duelo: ${op.ace.name}</span>` : ''}${opMedals ? `<span class="tag">${opMedals}</span>` : ''}</div>`;
       b.addEventListener('click', () => {
         opIdx = i;
         store.set('vr.opIdx', i);
@@ -4286,12 +4982,13 @@ function showMenu() {
     lvBox.innerHTML = '';
     LEVELS.forEach((lv, i) => {
       const canPlay = freeArsenal || i < unlocked;
+      const med = formatStoredMedals(`camp:${i}`);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
       b.disabled = !canPlay;
       b.setAttribute('aria-pressed', String(i === sel));
-      b.innerHTML = `<b>${i + 1}</b><small>${lv.name}</small>`;
+      b.innerHTML = `<b>${i + 1}</b><small>${lv.name}</small><span class="chip-medals">${med}</span>`;
       b.addEventListener('click', () => {
         sel = i;
         showMenu();
@@ -4377,7 +5074,7 @@ function drawToastVR() {
   toastMesh.visible = renderer.xr.isPresenting;
 }
 
-const hearts = () => '♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives));
+const hearts = () => '♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, maxLives - lives));
 function bulletsText() {
   if (reloading) return 'RECARGANDO…';
   if (W.mag <= 8) return '▮'.repeat(ammo) + '▯'.repeat(W.mag - ammo);
@@ -4415,6 +5112,7 @@ function updateHUD() {
     bb.textContent = breathHeld && !breathExhausted ? `🫁 Pulso ${Math.round((breathStamina / 3.5) * 100)}%` : '🫁 Pulso (Shift)';
   }
   drawPanel();
+  updateEnemyCounterUI();
 }
 
 function drawPanel() {
@@ -4757,7 +5455,7 @@ const flatKeys = { w: false, s: false, a: false, d: false };
 const touchVec = { x: 0, y: 0, id: null };
 
 function look(dx, dy, mult) {
-  const s = 0.0022 * (fovNow / 72) * mult;
+  const s = 0.00165 * (fovNow / 72) * mult * vrTurnMul;
   yaw -= dx * s;
   pitch = Math.max(-1.25, Math.min(1.25, pitch - dy * s));
 }
@@ -4778,14 +5476,16 @@ canvas.addEventListener('pointerdown', (e) => {
       return;
     }
     if (e.button !== 0) return;
-    if (document.pointerLockElement !== canvas) {
-      try {
-        const r = canvas.requestPointerLock();
-        if (r && r.catch) r.catch(() => {});
-      } catch {}
+    if (document.pointerLockElement === canvas) {
+      mouseFireHeld = true;
+      fireFlat();
+      return;
     }
-    mouseFireHeld = true;
-    fireFlat();
+    try {
+      const r = canvas.requestPointerLock();
+      if (r && r.catch) r.catch(() => {});
+    } catch {}
+    down = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, type: 'mouse' };
     return;
   }
   down = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId, type: e.pointerType };
@@ -4810,7 +5510,7 @@ window.addEventListener('pointerup', (e) => {
     if (e.button === 0) mouseFireHeld = false;
   }
   if (down && e.pointerId === down.id) {
-    if (flatPlaying() && e.pointerType !== 'mouse' && down.moved < 8) fireFlat();
+    if (flatPlaying() && down.moved < 8) fireFlat();
     down = null;
   }
 });
@@ -5264,6 +5964,7 @@ function updateFlatCam(dt) {
     const showScope = scoped && fovNow < 34;
     $('scope').hidden = !showScope;
     $('cross').hidden = showScope;
+    if ($('topLeftBar')) $('topLeftBar').hidden = scoped;
   } else if (state === 'menu') {
     dolly.position.set(1.05, 0, -1.55);
     camera.position.set(0, 1.48, 0);
@@ -5463,11 +6164,23 @@ renderer.setAnimationLoop((now, xrFrame) => {
   const rawMs = rawDt * 1000;
   if (rawMs > 0 && rawMs < 120) cadenceEmaMs = cadenceEmaMs * 0.9 + rawMs * 0.1;
   if (slowMoT > 0) slowMoT = Math.max(0, slowMoT - rawDt);
+  if (slowMoCd > 0) slowMoCd = Math.max(0, slowMoCd - rawDt);
   if (overlayToggleCd > 0) overlayToggleCd = Math.max(0, overlayToggleCd - rawDt);
-  const dt = slowMoT > 0 ? rawDt * 0.42 : rawDt;
+  const kOut = slowMoT > 0 && slowMoT < 0.22 ? 1 - slowMoT / 0.22 : 0;
+  const slowMoScale = slowMoT > 0 ? 0.26 + 0.74 * kOut : 1.0;
+  const dt = rawDt * slowMoScale;
+  $('slowmo')?.classList.toggle('on', slowMoT > 0 && !renderer.xr.isPresenting);
   time += dt;
 
   if (state === 'playing') {
+    roundTime += rawDt;
+    if (pendingVictoryT > 0) {
+      pendingVictoryT = Math.max(0, pendingVictoryT - rawDt);
+      if (pendingVictoryT <= 0) {
+        levelComplete();
+        return;
+      }
+    }
     fireCd = Math.max(0, fireCd - dt);
     if (reloading) {
       reloadT -= dt;
@@ -5526,7 +6239,7 @@ renderer.setAnimationLoop((now, xrFrame) => {
     civTimer -= dt;
     decoyTimer -= dt;
     const alive = countActive('enemy'), civs = countActive('civ');
-    if (enemyTimer <= 0 && alive < L.conc && kills + alive < L.kills) {
+    if (mode === 'mr' && enemyTimer <= 0 && alive < L.conc && kills + alive < L.kills) {
       enemyTimer = spawn('enemy') ? rand(1.1, 2.8) : 0.45;
     }
     if (civTimer <= 0 && civs < L.civMax) {
@@ -5555,6 +6268,7 @@ renderer.setAnimationLoop((now, xrFrame) => {
   }
 
   world.updateWorld(dt);
+  opAudio.update(rawDt);
   if (state === 'playing') updateTargets(dt);
   updateFx(dt);
   updateThreatArc();
@@ -5600,7 +6314,7 @@ renderer.setAnimationLoop((now, xrFrame) => {
     updateCenterAlertVR(rawDt);
 
     vrTechHud.visible = vrTechHudEnabled;
-    vrHelpBtn.visible = state === 'playing' || state === 'help' || state === 'paused';
+    vrHelpBtn.visible = (state === 'help' || state === 'paused') || (state === 'playing' && !scopeRenderedActive);
     updateVrHelpHover();
     updateObjectHints();
     setHudOverlaysHidden(true);

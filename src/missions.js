@@ -75,15 +75,16 @@ export const SPECIAL_OPS = [
     sky: 'winter_war',
     weaponId: 'mosin',
     faction: 'wehrmacht',
-    kills: 6,
+    kills: 4,
     conc: 2,
-    aimT: 2.6,
-    idleT: [1.0, 2.1],
-    civEvery: 5.5,
-    civMax: 3,
+    aimT: 3.6,
+    idleT: [1.6, 2.8],
+    civEvery: 6.5,
+    civMax: 2,
     maxDist: 175,
-    hitChance: 0.68,
-    ace: { name: 'MAYOR ERWIN KÖNIG', hp: 3, aimT: 2.35, relocateT: 2.6, decoys: 2 },
+    hitChance: 0.50,
+    roles: [],
+    ace: { name: 'MAYOR ERWIN KÖNIG', hp: 2, aimT: 2.9, relocateT: 2.8, decoys: 2 },
     radio: {
       start: ['COMISARIO DANÍLOV', 'Vassili: König sabe que estás en el segundo piso. Usá el señuelo (T) y las troneras bajas.'],
       aceSpawn: ['RADIO FRENTE', '¡Brillo frío en las ruinas! El Mayor König está buscando tu silueta.'],
@@ -104,15 +105,16 @@ export const SPECIAL_OPS = [
     sky: 'arctic',
     weaponId: 'm28',
     faction: 'red_army',
-    kills: 9,
+    kills: 5,
     conc: 2,
-    aimT: 2.9,
-    idleT: [1.1, 2.5],
-    civEvery: 6.0,
+    aimT: 3.2,
+    idleT: [1.3, 2.6],
+    civEvery: 6.2,
     civMax: 2,
     maxDist: 185,
-    hitChance: 0.72,
-    ace: { name: 'COMISARIO KÓROV', hp: 2, aimT: 2.4, relocateT: 2.7, decoys: 1 },
+    hitChance: 0.56,
+    roles: ['spotter'],
+    ace: { name: 'COMISARIO KÓROV', hp: 2, aimT: 2.7, relocateT: 2.9, decoys: 1 },
     radio: {
       start: ['OBSERVADOR KOLLAA', '−28 °C en la línea. Mantené la respiración firme (Shift) entre los pinos nevados.'],
       aceSpawn: ['VIGÍA FINÉS', 'Tirador de élite soviético detectado en los puestos de madera.'],
@@ -133,15 +135,16 @@ export const SPECIAL_OPS = [
     sky: 'desert',
     weaponId: 'sniper',
     faction: 'insurgent',
-    kills: 8,
+    kills: 6,
     conc: 3,
-    aimT: 2.75,
-    idleT: [1.0, 2.4],
-    civEvery: 3.4,
-    civMax: 5,
+    aimT: 3.0,
+    idleT: [1.2, 2.5],
+    civEvery: 4.0,
+    civMax: 4,
     maxDist: 999,
-    hitChance: 0.74,
-    ace: { name: '«EL OLÍMPICO» · TIRADOR RIVAL', hp: 3, aimT: 2.25, relocateT: 2.4, decoys: 2 },
+    hitChance: 0.62,
+    roles: ['spotter', 'suppressor'],
+    ace: { name: '«EL OLÍMPICO» · TIRADOR RIVAL', hp: 3, aimT: 2.5, relocateT: 2.6, decoys: 2 },
     radio: {
       start: ['OVERWATCH 2', 'Visibilidad reducida por tormenta de arena. Mucho movimiento civil en balcones.'],
       aceSpawn: ['OVERWATCH 2', 'Tirador experto en los edificios de enfrente. Cuidado con sus señuelos.'],
@@ -162,15 +165,16 @@ export const SPECIAL_OPS = [
     sky: 'noir_rain',
     weaponId: 'wa2000',
     faction: 'syndicate',
-    kills: 9,
+    kills: 6,
     conc: 3,
-    aimT: 2.45,
-    idleT: [0.9, 2.2],
-    civEvery: 3.2,
-    civMax: 5,
+    aimT: 2.8,
+    idleT: [1.1, 2.3],
+    civEvery: 3.6,
+    civMax: 4,
     maxDist: 999,
-    hitChance: 0.78,
-    ace: { name: '«EL SOMBRA» · SICARIO JEFE', hp: 3, aimT: 2.1, relocateT: 2.2, decoys: 1 },
+    hitChance: 0.68,
+    roles: ['spotter', 'suppressor'],
+    ace: { name: '«EL SOMBRA» · SICARIO JEFE', hp: 3, aimT: 2.4, relocateT: 2.5, decoys: 1 },
     radio: {
       start: ['OPERADORA', 'Lluvia intensa sobre el distrito financiero. Sus láseres delatan cuándo están por disparar.'],
       aceSpawn: ['OPERADORA', '«El Sombra» entró en línea de tiro. Mueve rápido entre torres de neón.'],
@@ -178,6 +182,36 @@ export const SPECIAL_OPS = [
       decoyBait: ['OPERADORA', 'Picó el anzuelo en la baranda. ¡Fuego sobre esa ventana!'],
       enemyDecoy: ['OPERADORA', 'Solo era un maniquí con sombrero. Ojo a los láseres reales.'],
       win: ['OPERADORA', 'Contrato cerrado bajo la lluvia. Limpio y silencioso.']
+    }
+  },
+  {
+    id: 'mostar',
+    era: 'Bosnia · Verano 1993',
+    icon: '🕌',
+    name: 'El Puente de Mostar',
+    subtitle: 'Río Neretva · Stari Most bajo fuego',
+    desc: 'Puesto de piedra caliza sobre el río Neretva frente al puente histórico de Mostar, las torres Tara y Halebija, mezquitas con minaretes y edificios en guerra.',
+    mapId: 'mostar',
+    sky: 'balkans_war',
+    weaponId: 'sniper',
+    faction: 'modern',
+    kills: 5,
+    conc: 2,
+    aimT: 3.3,
+    idleT: [1.4, 2.7],
+    civEvery: 5.5,
+    civMax: 3,
+    maxDist: 175,
+    hitChance: 0.54,
+    roles: ['spotter', 'suppressor'],
+    ace: { name: 'FRANCOTIRADOR DEL PUENTE', hp: 2, aimT: 2.7, relocateT: 2.7, decoys: 1 },
+    radio: {
+      start: ['OBSERVADOR NERETVA', 'Sector del Stari Most activo. Enemigos entre las cabeceras del puente, las mezquitas y las casas del cañón.'],
+      aceSpawn: ['OBSERVADOR NERETVA', '¡Atención! Francotirador veterano ubicado frente al río Neretva.'],
+      aceHit: ['TIRADOR', 'Impacto limpio sobre el puente. Se desplazó detrás de las torres.'],
+      decoyBait: ['OBSERVADOR NERETVA', 'Cayó en el señuelo de piedra. ¡Fuego contra esa ventana!'],
+      enemyDecoy: ['OBSERVADOR NERETVA', 'Era un casco falso en la baranda del puente. ¡Atento al brillo real!'],
+      win: ['OBSERVADOR NERETVA', 'Paso del Neretva despejado. Gran precisión sobre Mostar.']
     }
   }
 ];
@@ -370,48 +404,78 @@ registerMap(
       addHintPoint('loophole', 'Tronera baja', 4.0, 0.94, fz + 0.26, 0.55);
     },
     buildCityExtras(h, rng) {
-      const { cityGroup, pbr, state } = h;
+      const { cityGroup, mats, state } = h;
       const gy = state.groundY;
-      const parts = pbr.extractPropParts('pine_tree');
       const count = 84;
-      if (parts.length > 0) {
-        const m4 = new THREE.Matrix4();
-        const q = new THREE.Quaternion();
-        const pos = new THREE.Vector3();
-        const sc = new THREE.Vector3();
-        const instList = parts.map((pt) => {
-          const im = new THREE.InstancedMesh(pt.geometry, pt.material, count);
-          im.frustumCulled = false;
-          cityGroup.add(im);
-          return im;
+
+      // Stylized 3-tier snow-capped comic pine trees (3 draw calls total, ~6K tris instead of ~840K)
+      const trunkGeo = new THREE.CylinderGeometry(0.18, 0.30, 2.4, 6);
+      trunkGeo.translate(0, 1.2, 0);
+
+      const tier1 = new THREE.ConeGeometry(2.15, 3.0, 7);
+      tier1.translate(0, 3.2, 0);
+      const tier2 = new THREE.ConeGeometry(1.70, 2.7, 7);
+      tier2.translate(0, 4.9, 0);
+      const tier3 = new THREE.ConeGeometry(1.18, 2.3, 7);
+      tier3.translate(0, 6.4, 0);
+      const boughGeo = mergeGeometries([tier1, tier2, tier3], false);
+      tier1.dispose(); tier2.dispose(); tier3.dispose();
+
+      const snow1 = new THREE.ConeGeometry(1.75, 1.15, 7);
+      snow1.translate(0, 4.05, 0);
+      const snow2 = new THREE.ConeGeometry(1.38, 1.05, 7);
+      snow2.translate(0, 5.7, 0);
+      const snow3 = new THREE.ConeGeometry(0.98, 1.05, 7);
+      snow3.translate(0, 7.08, 0);
+      const snowGeo = mergeGeometries([snow1, snow2, snow3], false);
+      snow1.dispose(); snow2.dispose(); snow3.dispose();
+
+      const trunkInst = new THREE.InstancedMesh(trunkGeo, mats.bark || mats.logWood, count);
+      const boughInst = new THREE.InstancedMesh(boughGeo, mats.foliageDark, count);
+      const snowInst = new THREE.InstancedMesh(snowGeo, mats.snow, count);
+      trunkInst.frustumCulled = false;
+      boughInst.frustumCulled = false;
+      snowInst.frustumCulled = false;
+      cityGroup.add(trunkInst, boughInst, snowInst);
+
+      const m4 = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const pos = new THREE.Vector3();
+      const sc = new THREE.Vector3();
+      const bCol = new THREE.Color();
+      let placedTrees = 0;
+      let guard = 0;
+      while (placedTrees < count && guard++ < 420) {
+        const ang = (rng() * 2 - 1) * 1.62;
+        const dist = 14 + rng() * 88;
+        const px = Math.sin(ang) * dist;
+        const pz = -Math.cos(ang) * dist;
+        // Keep direct cabin window fronts clear so targets remain visible between pines
+        const blocksCabin = state.buildings.some((b) => {
+          const bx = b.matrixWorld.elements[12];
+          const bz = b.matrixWorld.elements[14];
+          return Math.hypot(px - bx, pz - bz) < Math.max(b.w, b.d) * 0.72;
         });
-        let placedTrees = 0;
-        let guard = 0;
-        while (placedTrees < count && guard++ < 420) {
-          const ang = (rng() * 2 - 1) * 1.62;
-          const dist = 13 + rng() * 88;
-          const px = Math.sin(ang) * dist;
-          const pz = -Math.cos(ang) * dist;
-          // Keep direct cabin window fronts clear so targets remain visible between pines
-          const blocksCabin = state.buildings.some((b) => {
-            const bx = b.matrixWorld.elements[12];
-            const bz = b.matrixWorld.elements[14];
-            return Math.hypot(px - bx, pz - bz) < Math.max(b.w, b.d) * 0.72;
-          });
-          if (blocksCabin) continue;
-          pos.set(px, gy, pz);
-          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
-          const sVal = 0.65 + rng() * 0.65;
-          sc.setScalar(sVal);
-          m4.compose(pos, q, sc);
-          instList.forEach((im) => im.setMatrixAt(placedTrees, m4));
-          placedTrees++;
-        }
-        instList.forEach((im) => {
-          im.count = placedTrees;
-          im.instanceMatrix.needsUpdate = true;
-        });
+        if (blocksCabin) continue;
+        pos.set(px, gy, pz);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
+        const sVal = 0.72 + rng() * 0.65;
+        sc.setScalar(sVal);
+        m4.compose(pos, q, sc);
+        trunkInst.setMatrixAt(placedTrees, m4);
+        boughInst.setMatrixAt(placedTrees, m4);
+        snowInst.setMatrixAt(placedTrees, m4);
+        bCol.setHSL(0.35 + rng() * 0.04, 0.36, 0.36 + rng() * 0.14);
+        boughInst.setColorAt(placedTrees, bCol);
+        placedTrees++;
       }
+      trunkInst.count = placedTrees;
+      boughInst.count = placedTrees;
+      snowInst.count = placedTrees;
+      trunkInst.instanceMatrix.needsUpdate = true;
+      boughInst.instanceMatrix.needsUpdate = true;
+      snowInst.instanceMatrix.needsUpdate = true;
+      if (boughInst.instanceColor) boughInst.instanceColor.needsUpdate = true;
     }
   }
 );
@@ -474,14 +538,31 @@ registerMap(
         geos.push(makeWorldUvBox(w, hh, d, m4));
       };
 
-      // Adobe compound courtyard walls & 2 tall desert minarets/watchtowers
+      // Adobe compound courtyard walls & 2 tall desert minarets/watchtowers with domes
       addSandBox(12.0, 2.1, 0.45, -9, gy + 1.05, -15);
       addSandBox(10.5, 2.1, 0.45, 9.5, gy + 1.05, -17);
+      const domeGeos = [];
       for (const [tx, tz, th] of [[-21, -42, 24], [23, -47, 27]]) {
         addSandBox(3.6, 7.0, 3.6, tx, gy + 3.5, tz);
         addSandBox(2.3, th - 7, 2.3, tx, gy + 7 + (th - 7) / 2, tz);
         addSandBox(3.1, 0.65, 3.1, tx, gy + th - 2.4, tz);
-        addSandBox(1.5, 2.8, 1.5, tx, gy + th + 1.2, tz);
+        addSandBox(1.5, 2.4, 1.5, tx, gy + th + 1.0, tz);
+        const dg = new THREE.SphereGeometry(1.15, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+        dg.translate(tx, gy + th + 2.15, tz);
+        const dn = dg.attributes.position.count;
+        dg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(dn * 3).fill(1.0), 3));
+        domeGeos.push(dg);
+      }
+      if (domeGeos.length) {
+        const mergedDomes = mergeGeometries(domeGeos, false);
+        domeGeos.forEach((g) => g.dispose());
+        if (mergedDomes) {
+          const dm = new THREE.Mesh(mergedDomes, mats.awningGold || mats.sandstone);
+          dm.matrixAutoUpdate = false;
+          dm.updateMatrix();
+          cityGroup.add(dm);
+          state.cityMeshes.push(dm);
+        }
       }
 
       const merged = mergeGeometries(geos, false);
