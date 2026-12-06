@@ -933,6 +933,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     solidBoxes: [],
     walkSurfaces: [],
     climbables: [],
+    hintPoints: [],
     tacticalMirrors: [],
     mirrorMeshes: [],
     buildings: [],
@@ -1056,6 +1057,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     state.solidBoxes = [];
     state.walkSurfaces = [];
     state.climbables = [];
+    state.hintPoints = [];
     state.playerDecoy = null;
     staticBuckets = new Map();
     propBuckets = new Map();
@@ -1211,6 +1213,16 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     return grp;
   }
 
+  function addHintPoint(kind, title, x, y, z, radius = 0.42) {
+    state.hintPoints.push({
+      id: `${kind}_${state.hintPoints.length}`,
+      kind,
+      title,
+      pos: new THREE.Vector3(x, y, z),
+      radius
+    });
+  }
+
   function addClimbCrate(w, h, d, x, baseY, z, matKey, landDx = 0, landDz = 0, label = 'bloque', propSlot = null) {
     const slot =
       propSlot ||
@@ -1233,6 +1245,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       landX: x + landDx,
       landZ: z + landDz
     });
+    addHintPoint('crate', label || 'Bloque escalable', x, baseY + h + 0.34, z, 0.52);
   }
 
   function addLadder(x, z, baseY, topY, facingYaw, landX, landZ) {
@@ -1256,6 +1269,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       landX,
       landZ
     });
+    addHintPoint('ladder', 'Escalera', x, baseY + Math.min(1.45, h * 0.55), z, 0.52);
     return grp;
   }
 
@@ -1277,6 +1291,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       landX: x,
       landZ: zEnd + Math.sign(zEnd - zStart) * 0.45
     });
+    addHintPoint('stairs', 'Escalera de acceso', x, baseY + 1.05, zStart + Math.sign(zEnd - zStart) * 0.35, 0.62);
   }
 
   function addTacticalMirror(x, y, z, yaw, pitch = 0.03) {
@@ -1322,6 +1337,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     state.mirrorMeshes.push(glass);
     state.tacticalMirrors.push({ rt, rtMat: glassMat, cam, glass, group: mGroup, normalWorld, worldPos, sphere });
     if (state.mirrorActiveMode === 'ECO') glass.material = mirrorEcoMat;
+    addHintPoint('mirror', 'Espejo táctico', x, y + 0.34, z, 0.42);
   }
 
   function addPlayerDecoyRig(x, y, z) {
@@ -1343,6 +1359,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       raised: false,
       worldPos: new THREE.Vector3(x, y + 0.64, z)
     };
+    addHintPoint('decoy', 'Casco señuelo', x, y + 0.52, z, 0.48);
     return state.playerDecoy;
   }
 
@@ -1366,6 +1383,8 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     addBox(1.5, 0.08, 0.34, 3.85, 0.04, frontZ, 'steel');
     const remW = Math.max(1.6, halfW - 4.6);
     addBox(remW, 1.08, 0.32, 4.6 + remW / 2, 0.54, frontZ, wallMatKey);
+    addHintPoint('loophole', 'Tronera baja', -3.15, 0.92, frontZ + 0.24, 0.55);
+    addHintPoint('loophole', 'Tronera baja', 3.85, 0.92, frontZ + 0.24, 0.55);
   }
 
   function commitStaticBatch() {
@@ -1443,7 +1462,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
 
   const mapHelpers = {
     BASE, mats, pbr, mapGroup, cityGroup, charAssets, state, makeWorldUvBox,
-    addBox, addBaseSlab, addSpawnShelter, addProp, addClimbCrate, addLadder, addStairs,
+    addBox, addBaseSlab, addSpawnShelter, addProp, addHintPoint, addClimbCrate, addLadder, addStairs,
     addTacticalMirror, addPlayerDecoyRig, buildFrontParapetWithMurderHoles
   };
 
@@ -1608,6 +1627,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
         landX: vx,
         landZ: vz + 0.3
       });
+      addHintPoint('crate', 'Techo camioneta', vx, 2.05, vz + 0.3, 0.65);
 
       const gx = 3.6, gz = 5.0, gy = 3.0;
       addBox(0.36, gy + 1.2, 0.36, gx - 2.3, (gy + 1.2) / 2, gz, 'steel');

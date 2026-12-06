@@ -265,6 +265,21 @@ body.in-play #perfBadge{top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0
 }
 #toast.on{opacity:1}
 #toast.bad{color:#ff6f5c;border-color:rgba(226,81,61,.65)}
+#objHint{
+  position:fixed;z-index:11;left:50%;bottom:max(22px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  width:min(420px,calc(100vw - 32px));padding:10px 14px;background:#080d16;
+  border:1px solid var(--brass);border-left:4px solid var(--ok);border-radius:3px;
+  box-shadow:0 8px 24px rgba(0,0,0,.72);pointer-events:none;
+}
+#objHint .oh-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;font:700 12px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--ink)}
+#objHint .oh-badge{
+  display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;flex:none;
+  background:#122033;border:1.5px solid var(--brass);color:var(--brass);font:700 12px/1 Georgia,serif;text-transform:none;
+}
+#objHint .oh-tag{margin-left:auto;font-size:10px;padding:2px 6px;border-radius:2px;background:rgba(217,179,106,.16);color:var(--brass)}
+#objHint .oh-action{font:600 12.5px/1.35 var(--mono);color:var(--ok);margin-bottom:2px}
+#objHint .oh-desc{font-size:11.5px;line-height:1.35;color:var(--dim)}
+@media (pointer:coarse){#objHint{bottom:calc(146px + env(safe-area-inset-bottom,0px))}}
 
 #touch{
   position:fixed;z-index:12;inset:auto 0 0 0;pointer-events:none;
@@ -473,6 +488,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
           </label>
           <div class="q3-checks">
             <label><input id="vrTechHudCheck" type="checkbox"> HUD técnico FPS / Draw Calls</label>
+            <label><input id="hintsCheck" type="checkbox" checked> Mini ayudas «i» en objetos</label>
           </div>
         </div>
       </div>
@@ -538,6 +554,11 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
 <div id="hurt"></div>
 <div id="radio" role="status" aria-live="polite"><div id="radioWho"></div><div id="radioTxt"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="objHint" role="status" aria-live="polite" hidden>
+  <div class="oh-head"><span class="oh-badge">i</span><span id="ohTitle"></span><span id="ohTag" class="oh-tag"></span></div>
+  <div id="ohAction" class="oh-action"></div>
+  <div id="ohDesc" class="oh-desc"></div>
+</div>
 
 <div id="touch" hidden>
   <div id="tPad" class="touch-pad" aria-label="Joystick de desplazamiento">
@@ -599,6 +620,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
       <form method="dialog" style="display:contents"><button id="helpCloseBtn" class="btn sm primary" type="submit" autofocus>▶ Volver al juego</button></form>
       <button id="helpToggleHudBtn" class="btn sm" type="button">👁️ HUD: Oculto (Mostrar · H)</button>
       <button id="helpTogglePerfBtn" class="btn sm" type="button">📊 FPS: Oculto (P)</button>
+      <button id="helpToggleHintsBtn" class="btn sm" type="button">💡 Mini ayudas (i): Sí</button>
       <button id="helpTurnBtn" class="btn sm" type="button">🔄 Giro Stick: 1.0×</button>
       <button id="helpCycleWeaponBtn" class="btn sm" type="button">🔫 Cambiar arma (Q)</button>
       <button id="helpToggleMusicBtn" class="btn sm" type="button">🔊 Música: Sí (M)</button>

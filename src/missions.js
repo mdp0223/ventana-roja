@@ -198,7 +198,7 @@ registerMap(
   },
   {
     buildScenario(h) {
-      const { addBox, addBaseSlab, addSpawnShelter, addProp, addClimbCrate, addLadder, addTacticalMirror, addPlayerDecoyRig } = h;
+      const { addBox, addBaseSlab, addSpawnShelter, addProp, addHintPoint, addClimbCrate, addLadder, addTacticalMirror, addPlayerDecoyRig } = h;
       const fz = -2.15;
       addBaseSlab(16.2, 12.6, 0.16, 3.7, 'scorchedBrick', 'snow');
       addSpawnShelter(5.0, 5.4, 'scorchedBrick', 'scorchedBrick', -1);
@@ -247,6 +247,8 @@ registerMap(
       addTacticalMirror(-0.88, 1.42, -1.0, -0.56);
       addTacticalMirror(1.08, 1.42, -1.0, 0.56);
       addPlayerDecoyRig(-0.1, 0.78, fz + 0.34);
+      addHintPoint('loophole', 'Tronera baja', -4.35, 0.96, fz + 0.26, 0.55);
+      addHintPoint('loophole', 'Tronera baja', 3.95, 0.96, fz + 0.26, 0.55);
     },
     buildCityExtras(h) {
       const { mats, pbr, cityGroup, state, makeWorldUvBox } = h;
@@ -322,7 +324,7 @@ registerMap(
   },
   {
     buildScenario(h) {
-      const { addBox, addBaseSlab, addSpawnShelter, addProp, addClimbCrate, addLadder, addTacticalMirror, addPlayerDecoyRig } = h;
+      const { addBox, addBaseSlab, addSpawnShelter, addProp, addHintPoint, addClimbCrate, addLadder, addTacticalMirror, addPlayerDecoyRig } = h;
       const fz = -2.15;
       addBaseSlab(16.6, 12.6, 0.16, 3.7, 'logWood', 'snow');
       addSpawnShelter(5.0, 5.4, 'logWood', 'snow', -1);
@@ -364,6 +366,8 @@ registerMap(
       addTacticalMirror(-1.02, 1.42, -1.0, -0.56);
       addTacticalMirror(1.02, 1.42, -1.0, 0.56);
       addPlayerDecoyRig(-0.2, 0.72, fz + 0.34);
+      addHintPoint('loophole', 'Tronera baja', -4.4, 0.94, fz + 0.26, 0.55);
+      addHintPoint('loophole', 'Tronera baja', 4.0, 0.94, fz + 0.26, 0.55);
     },
     buildCityExtras(h, rng) {
       const { cityGroup, pbr, state } = h;
@@ -428,7 +432,7 @@ registerMap(
   },
   {
     buildScenario(h) {
-      const { addBox, addBaseSlab, addSpawnShelter, addProp, addClimbCrate, addLadder, addTacticalMirror, addPlayerDecoyRig } = h;
+      const { addBox, addBaseSlab, addSpawnShelter, addProp, addHintPoint, addClimbCrate, addLadder, addTacticalMirror, addPlayerDecoyRig } = h;
       const fz = -2.15;
       addBaseSlab(16.0, 12.4, 0.16, 3.7, 'sandstone', 'sandstone');
       addSpawnShelter(-5.0, 5.4, 'sandstone', 'sandstone', 1);

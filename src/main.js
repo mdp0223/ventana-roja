@@ -252,6 +252,7 @@ let breathHeld = false, breathStamina = 3.5, breathExhausted = false, heartPulse
 let hudVisible = false;
 let perfVisible = false;
 let vrTechHudEnabled = false;
+let hintsEnabled = store.get('vr.hints', true);
 let perfFrames = 0;
 let perfLastT = performance.now();
 let workTimeEmaMs = 4.2;
@@ -273,6 +274,8 @@ function updateHelpActionLabels() {
   if (th) th.textContent = hudVisible ? '👁️ HUD: Visible (Ocultar · H)' : '👁️ HUD: Oculto (Mostrar · H)';
   const tp = $('helpTogglePerfBtn');
   if (tp) tp.textContent = perfVisible ? '📊 FPS: Visible (P)' : '📊 FPS: Oculto (P)';
+  const tht = $('helpToggleHintsBtn');
+  if (tht) tht.textContent = hintsEnabled ? '💡 Mini ayudas (i): Sí' : '💡 Mini ayudas (i): No';
   const tt = $('helpTurnBtn');
   if (tt) tt.textContent = `🔄 Giro Stick: ${vrTurnMul.toFixed(1)}×`;
   const tm = $('helpToggleMusicBtn');
@@ -305,7 +308,19 @@ function syncHudVisibility() {
   if ($('helpFab')) $('helpFab').hidden = !(mode === 'flat' && playingOrHelp);
   if ($('perfBadge')) $('perfBadge').hidden = !perfVisible;
   if ($('vrTechHudCheck')) $('vrTechHudCheck').checked = !!perfVisible;
+  if ($('hintsCheck')) $('hintsCheck').checked = !!hintsEnabled;
   updateHelpActionLabels();
+}
+
+function setHintsEnabled(v) {
+  hintsEnabled = !!v;
+  store.set('vr.hints', hintsEnabled);
+  if (!hintsEnabled) {
+    if ($('objHint')) $('objHint').hidden = true;
+    vrInfoCard.visible = false;
+    infoBadgeInst.visible = false;
+  }
+  syncHudVisibility();
 }
 
 function setHudVisible(v) {
@@ -950,7 +965,326 @@ function drawVrTechHud() {
   vrTechTex.needsUpdate = true;
 }
 
-const HUD_OVERLAY_MESHES = [hurtSphere, toastMesh, alertMesh, vrTechHud, panel, rifleHudMesh, vrHelpBtn, vrLaserLine, vrLaserDot];
+/* ---------------- Mini Ayudas "i" Contextuales por Dispositivo ---------------- */
+function makeInfoBadgeTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.beginPath();
+  g.arc(64, 64, 54, 0, Math.PI * 2);
+  g.fillStyle = '#0b1422';
+  g.fill();
+  g.lineWidth = 8;
+  g.strokeStyle = '#d9b36a';
+  g.stroke();
+  g.fillStyle = '#5dd39e';
+  g.beginPath();
+  g.arc(64, 36, 8, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#f5f2e8';
+  g.fillRect(57, 52, 14, 44);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const HINT_BADGE_CAP = 24;
+const infoBadgeTex = makeInfoBadgeTex();
+const infoBadgeMat = new THREE.MeshBasicMaterial({
+  map: infoBadgeTex,
+  alphaTest: 0.45,
+  transparent: false,
+  depthWrite: true,
+  fog: false
+});
+const infoBadgeInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 0.24), infoBadgeMat, HINT_BADGE_CAP);
+infoBadgeInst.frustumCulled = false;
+infoBadgeInst.renderOrder = 10;
+infoBadgeInst.visible = false;
+scene.add(infoBadgeInst);
+
+const vrInfoCanvas = document.createElement('canvas');
+vrInfoCanvas.width = 640;
+vrInfoCanvas.height = 210;
+const vrInfoTex = new THREE.CanvasTexture(vrInfoCanvas);
+vrInfoTex.colorSpace = THREE.SRGBColorSpace;
+const vrInfoCard = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.68, 0.225),
+  new THREE.MeshBasicMaterial({ map: vrInfoTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
+);
+vrInfoCard.renderOrder = 995;
+vrInfoCard.visible = false;
+vrInfoCard.frustumCulled = false;
+scene.add(vrInfoCard);
+
+let lastVrInfoKey = '';
+let lastDomHintKey = '';
+const _hintM4 = new THREE.Matrix4();
+const _hintQuat = new THREE.Quaternion();
+const _hintPos = new THREE.Vector3();
+const _hintScale = new THREE.Vector3(1, 1, 1);
+const _hintToObj = new THREE.Vector3();
+const _hintEyeFwd = new THREE.Vector3();
+const _hintCtrlOrig = new THREE.Vector3();
+const _hintCtrlDir = new THREE.Vector3();
+const _hintDelta = new THREE.Vector3();
+
+function getInputDeviceKind() {
+  if (renderer.xr.isPresenting) return 'vr';
+  if (window.matchMedia?.('(pointer: coarse)')?.matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0)) {
+    return 'touch';
+  }
+  return 'pc';
+}
+
+function getHintText(hint, dev) {
+  const kind = hint.kind;
+  let title = hint.title || 'Objeto';
+  let tag = dev === 'vr' ? 'QUEST 3' : dev === 'touch' ? 'TÁCTIL' : 'PC';
+  let action = '';
+  let desc = '';
+
+  if (kind === 'ladder') {
+    title = 'Escalera';
+    action = dev === 'vr'
+      ? 'Presioná [X] cerca · o agarrá con 2 [Grip] e impulsate'
+      : dev === 'touch'
+        ? 'Tocá [SUBIR] abajo a la derecha'
+        : 'Presioná [F] frente a la escalera';
+    desc = 'Sube o baja a plataformas elevadas para mejor ángulo de tiro.';
+  } else if (kind === 'stairs') {
+    title = 'Escalera de acceso';
+    action = dev === 'vr'
+      ? 'Caminá con [Stick izq.] o presioná [X] cerca'
+      : dev === 'touch'
+        ? 'Subí con el joystick izquierdo o tocá [SUBIR]'
+        : 'Subí caminando con [WASD] o presioná [F]';
+    desc = 'Acceso directo a posición elevada con cobertura.';
+  } else if (kind === 'crate') {
+    title = hint.title || 'Bloque escalable';
+    action = dev === 'vr'
+      ? 'Presioná [X] cerca · o apoyá 2 [Grip] e impulsate'
+      : dev === 'touch'
+        ? 'Tocá [SUBIR] cerca del bloque'
+        : 'Presioná [F] junto al bloque para subir';
+    desc = 'Sirve como cobertura contra disparos y plataforma para trepar.';
+  } else if (kind === 'mirror') {
+    title = 'Espejo táctico';
+    action = dev === 'vr'
+      ? 'Mirá el reflejo cubierto · acercá la mira óptica al ojo'
+      : dev === 'touch'
+        ? 'Espiá sin exponerte · tocá [MIRA] apuntando al espejo'
+        : 'Espiá sin exponerte · usá la mira ([Clic der.] o [E] + Rueda)';
+    desc = 'Refleja las ventanas enemigas de enfrente sin asomar la cabeza.';
+  } else if (kind === 'decoy') {
+    title = 'Casco señuelo';
+    if (decoyActiveT > 0) {
+      action = 'Activo: ¡observá el humo en la ventana que dispara!';
+    } else if (decoyCdT > 0) {
+      action = `Recargando señuelo (${Math.ceil(decoyCdT)} s)`;
+    } else {
+      action = dev === 'vr'
+        ? 'Presioná [Clic de stick] para levantarlo'
+        : dev === 'touch'
+          ? 'Tocá [SEÑUELO] abajo para levantarlo'
+          : 'Presioná [T] para levantarlo sobre el muro';
+    }
+    desc = 'Engaña a los francotiradores para que disparen y delaten su ventana con humo.';
+  } else if (kind === 'loophole') {
+    title = 'Tronera baja';
+    action = dev === 'vr'
+      ? 'Agachate o acostate en la realidad (6DoF) para apuntar'
+      : dev === 'touch'
+        ? 'Tocá [POSTURA] hasta «Cuerpo a tierra»'
+        : 'Presioná [Z] (cuerpo a tierra) o [C] (agachado)';
+    desc = 'Permite disparar casi totalmente cubierto por el parapeto.';
+  }
+  return { title, tag, action, desc };
+}
+
+function drawVrInfoCard(info) {
+  const key = `${info.title}|${info.tag}|${info.action}|${info.desc}`;
+  if (key === lastVrInfoKey) return;
+  lastVrInfoKey = key;
+  const g = vrInfoCanvas.getContext('2d');
+  const Wd = 640, Hd = 210;
+  const mono = '"IBM Plex Mono", ui-monospace, monospace';
+  g.fillStyle = '#080d16';
+  g.fillRect(0, 0, Wd, Hd);
+  g.strokeStyle = '#d9b36a';
+  g.lineWidth = 4;
+  g.strokeRect(3, 3, Wd - 6, Hd - 6);
+  g.fillStyle = '#5dd39e';
+  g.fillRect(3, 3, 7, Hd - 6);
+
+  // "i" badge
+  g.beginPath();
+  g.arc(46, 42, 18, 0, Math.PI * 2);
+  g.fillStyle = '#122033';
+  g.fill();
+  g.lineWidth = 2.5;
+  g.strokeStyle = '#d9b36a';
+  g.stroke();
+  g.fillStyle = '#5dd39e';
+  g.beginPath();
+  g.arc(46, 33, 3, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#f5f2e8';
+  g.fillRect(43.5, 39, 5, 13);
+
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  g.fillStyle = '#ece6d6';
+  g.font = `700 26px ${mono}`;
+  g.fillText(info.title.toUpperCase().slice(0, 28), 78, 50);
+
+  g.textAlign = 'right';
+  g.fillStyle = '#d9b36a';
+  g.font = `700 18px ${mono}`;
+  g.fillText(info.tag, Wd - 22, 48);
+
+  g.textAlign = 'left';
+  g.fillStyle = '#5dd39e';
+  g.font = `600 21px ${mono}`;
+  g.fillText(info.action.slice(0, 48), 24, 108);
+
+  g.fillStyle = '#aeb6c4';
+  g.font = `500 18px ${mono}`;
+  const words = info.desc.split(' ');
+  let line1 = '', line2 = '';
+  for (const w of words) {
+    if ((line1 + ' ' + w).trim().length <= 54 && !line2) line1 = (line1 + ' ' + w).trim();
+    else line2 = (line2 + ' ' + w).trim();
+  }
+  g.fillText(line1, 24, 152);
+  if (line2) g.fillText(line2.slice(0, 54), 24, 180);
+  vrInfoTex.needsUpdate = true;
+}
+
+function updateObjectHints() {
+  const canShow = state === 'playing' && hintsEnabled && mode !== 'mr' && !splatEnv.isActive() && !activeSharedMap && !scoped && !scopeRenderedActive;
+  const list = world.state.hintPoints;
+  if (!canShow || !list || !list.length) {
+    infoBadgeInst.visible = false;
+    vrInfoCard.visible = false;
+    if ($('objHint') && !$('objHint').hidden) $('objHint').hidden = true;
+    lastDomHintKey = '';
+    return;
+  }
+
+  const eye = eyePos(V1);
+  camera.getWorldDirection(_hintEyeFwd);
+  const inXr = renderer.xr.isPresenting;
+  const ptrCtrl = inXr ? (rifle.parent || ctrls.find((c) => c.userData.src) || null) : null;
+  if (ptrCtrl) {
+    ptrCtrl.getWorldPosition(_hintCtrlOrig);
+    ptrCtrl.getWorldDirection(_hintCtrlDir).negate();
+  }
+
+  let bestHint = null;
+  let bestScore = Infinity;
+  let bestIdx = -1;
+  let shownCount = 0;
+
+  const evalRay = (orig, dir, maxR) => {
+    _hintDelta.copy(_hintPos).sub(orig);
+    const proj = _hintDelta.dot(dir);
+    if (proj < 0.35 || proj > 9.5) return null;
+    const d2 = Math.max(0, _hintDelta.lengthSq() - proj * proj);
+    const perpD = Math.sqrt(d2);
+    return perpD <= maxR ? perpD + proj * 0.04 : null;
+  };
+
+  for (let i = 0; i < list.length && shownCount < HINT_BADGE_CAP; i++) {
+    const h = list[i];
+    _hintPos.copy(h.pos);
+    if (h.kind === 'decoy' && world.state.playerDecoy) {
+      _hintPos.y = world.state.playerDecoy.worldPos.y + 0.34;
+    }
+    _hintPos.y += Math.sin(time * 2.6 + i) * 0.024;
+    const d = _hintPos.distanceTo(eye);
+    if (d > 11.5 || d < 0.42) continue;
+
+    const rayScoreGaze = evalRay(eye, _hintEyeFwd, Math.max(0.32, h.radius * 0.85));
+    const rayScoreCtrl = ptrCtrl ? evalRay(_hintCtrlOrig, _hintCtrlDir, Math.max(0.34, h.radius * 0.9)) : null;
+    let score = null;
+    if (rayScoreCtrl !== null) score = rayScoreCtrl;
+    if (rayScoreGaze !== null && (score === null || rayScoreGaze < score)) score = rayScoreGaze;
+
+    if (score === null && d <= 1.85) {
+      _hintToObj.copy(_hintPos).sub(eye).divideScalar(d);
+      if (_hintToObj.dot(_hintEyeFwd) > 0.38) {
+        score = 2.0 + d;
+      }
+    }
+
+    if (score !== null && score < bestScore) {
+      bestScore = score;
+      bestHint = h;
+      bestIdx = shownCount;
+    }
+
+    h._renderPos = h._renderPos || new THREE.Vector3();
+    h._renderPos.copy(_hintPos);
+    h._instIdx = shownCount++;
+  }
+
+  infoBadgeInst.visible = shownCount > 0;
+  infoBadgeInst.count = shownCount;
+  if (shownCount > 0) {
+    _hintQuat.copy(camera.quaternion);
+    let slot = 0;
+    for (let i = 0; i < list.length && slot < shownCount; i++) {
+      const h = list[i];
+      if (h._instIdx !== slot || !h._renderPos) continue;
+      const sc = slot === bestIdx ? 1.32 : 0.88;
+      _hintScale.set(sc, sc, 1);
+      _hintM4.compose(h._renderPos, _hintQuat, _hintScale);
+      infoBadgeInst.setMatrixAt(slot, _hintM4);
+      h._instIdx = -1;
+      slot++;
+    }
+    infoBadgeInst.instanceMatrix.needsUpdate = true;
+  }
+
+  if (!bestHint) {
+    vrInfoCard.visible = false;
+    if ($('objHint') && !$('objHint').hidden) $('objHint').hidden = true;
+    lastDomHintKey = '';
+    return;
+  }
+
+  const dev = getInputDeviceKind();
+  const info = getHintText(bestHint, dev);
+  if (inXr) {
+    if ($('objHint') && !$('objHint').hidden) $('objHint').hidden = true;
+    lastDomHintKey = '';
+    drawVrInfoCard(info);
+    _hintPos.copy(bestHint._renderPos);
+    _hintPos.y += 0.32;
+    _hintToObj.copy(_hintPos).sub(eye);
+    const cardDist = _hintToObj.length();
+    if (cardDist > 4.2) _hintPos.copy(eye).addScaledVector(_hintToObj.normalize(), 4.2);
+    else if (cardDist < 1.2) _hintPos.copy(eye).addScaledVector(_hintToObj.normalize(), 1.2);
+    vrInfoCard.position.copy(_hintPos);
+    vrInfoCard.lookAt(eye);
+    vrInfoCard.visible = true;
+  } else {
+    vrInfoCard.visible = false;
+    const dKey = `${info.title}|${info.tag}|${info.action}|${info.desc}`;
+    if (dKey !== lastDomHintKey) {
+      lastDomHintKey = dKey;
+      if ($('ohTitle')) $('ohTitle').textContent = info.title;
+      if ($('ohTag')) $('ohTag').textContent = info.tag;
+      if ($('ohAction')) $('ohAction').textContent = info.action;
+      if ($('ohDesc')) $('ohDesc').textContent = info.desc;
+    }
+    if ($('objHint')) $('objHint').hidden = false;
+  }
+}
+
+const HUD_OVERLAY_MESHES = [hurtSphere, toastMesh, alertMesh, vrTechHud, panel, rifleHudMesh, vrHelpBtn, vrLaserLine, vrLaserDot, infoBadgeInst, vrInfoCard];
 
 function setHudOverlaysHidden(hide) {
   for (const m of HUD_OVERLAY_MESHES) {
@@ -3690,6 +4024,9 @@ function endPlayUI() {
   $('hud').hidden = true;
   if ($('helpFab')) $('helpFab').hidden = true;
   if ($('helpDialog')?.open) $('helpDialog').close();
+  if ($('objHint')) $('objHint').hidden = true;
+  vrInfoCard.visible = false;
+  infoBadgeInst.visible = false;
   $('cross').hidden = true;
   $('scope').hidden = true;
   $('touch').hidden = true;
@@ -4699,6 +5036,12 @@ if ($('helpTogglePerfBtn')) {
     setPerfVisible(!perfVisible);
   });
 }
+if ($('helpToggleHintsBtn')) {
+  $('helpToggleHintsBtn').addEventListener('click', () => {
+    setHintsEnabled(!hintsEnabled);
+    toast(hintsEnabled ? '💡 Mini ayudas «i» activadas' : '💡 Mini ayudas «i» ocultas');
+  });
+}
 if ($('helpTurnBtn')) {
   $('helpTurnBtn').addEventListener('click', cycleVrTurnSpeed);
 }
@@ -4831,6 +5174,12 @@ if ($('mrDepthCheck')) {
 if ($('vrTechHudCheck')) {
   $('vrTechHudCheck').addEventListener('change', (e) => {
     setPerfVisible(e.target.checked);
+  });
+}
+if ($('hintsCheck')) {
+  $('hintsCheck').checked = !!hintsEnabled;
+  $('hintsCheck').addEventListener('change', (e) => {
+    setHintsEnabled(e.target.checked);
   });
 }
 
@@ -5085,6 +5434,9 @@ function onXREnd() {
   vrHelpBtn.visible = false;
   toastMesh.visible = false;
   alertMesh.visible = false;
+  vrInfoCard.visible = false;
+  infoBadgeInst.visible = false;
+  if ($('objHint')) $('objHint').hidden = true;
   dolly.position.set(0, 0, 0);
   dolly.rotation.y = 0;
   vrYaw = 0;
@@ -5250,6 +5602,7 @@ renderer.setAnimationLoop((now, xrFrame) => {
     vrTechHud.visible = vrTechHudEnabled;
     vrHelpBtn.visible = state === 'playing' || state === 'help' || state === 'paused';
     updateVrHelpHover();
+    updateObjectHints();
     setHudOverlaysHidden(true);
     const prevAutoShadow = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
@@ -5265,6 +5618,7 @@ renderer.setAnimationLoop((now, xrFrame) => {
     vrTechHud.visible = false;
     vrHelpBtn.visible = false;
     updateFlatCam(rawDt);
+    updateObjectHints();
     if (state === 'playing') {
       setHudOverlaysHidden(true);
       const prevAutoShadow = renderer.shadowMap.autoUpdate;
