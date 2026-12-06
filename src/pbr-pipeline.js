@@ -543,7 +543,7 @@ export function createPbrPipeline(renderer, scene) {
     const anchorDefs = {
       headHitbox: entry?.anchors?.headHitbox || [0, targetH * 0.88, 0.02],
       bodyHitbox: entry?.anchors?.bodyHitbox || [0, targetH * 0.52, 0.02],
-      grip: entry?.anchors?.grip || [0.16, targetH * 0.72, 0.22]
+      grip: slot === 'enemy' ? [-0.08, 1.30, 0.24] : (entry?.anchors?.grip || [0.14, targetH * 0.72, 0.20])
     };
 
     if (!gltf?.scene) {
@@ -558,7 +558,7 @@ export function createPbrPipeline(renderer, scene) {
     clone.rotation.y = entry?.facingOffsetY ?? 0;
 
     let mixer = null;
-    if (gltf.animations && gltf.animations.length > 0) {
+    if (slot === 'civilian' && gltf.animations && gltf.animations.length > 0) {
       const clip = gltf.animations.find((a) => /idle/i.test(a.name))
         || gltf.animations.find((a) => !/tpose/i.test(a.name))
         || gltf.animations[0];
@@ -567,7 +567,7 @@ export function createPbrPipeline(renderer, scene) {
         const action = mixer.clipAction(clip);
         action.play();
         if (/samba/i.test(clip.name)) {
-          action.timeScale = 0.22;
+          action.timeScale = 0.28;
         }
         mixer.update(0.05);
       }
@@ -592,6 +592,39 @@ export function createPbrPipeline(renderer, scene) {
     clone.position.x -= c.x;
     clone.position.z -= c.z;
     clone.position.y -= sb.min.y;
+
+    if (slot === 'enemy') {
+      const rArm = clone.getObjectByName('mixamorigRightArm');
+      const rFore = clone.getObjectByName('mixamorigRightForeArm');
+      const lArm = clone.getObjectByName('mixamorigLeftArm');
+      const lFore = clone.getObjectByName('mixamorigLeftForeArm');
+      const headB = clone.getObjectByName('mixamorigHead');
+      const rotB = (b, ax, rad) => b && b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, rad));
+      const axX = new THREE.Vector3(1, 0, 0);
+      const axY = new THREE.Vector3(0, 1, 0);
+      const axZ = new THREE.Vector3(0, 0, 1);
+      rotB(rArm, axZ, 0.48);
+      rotB(rArm, axX, 1.05);
+      rotB(rFore, axX, 1.22);
+      rotB(lArm, axZ, 0.46);
+      rotB(lArm, axX, -1.28);
+      rotB(lFore, axX, -0.82);
+      rotB(headB, axY, -0.14);
+      rotB(headB, axX, 0.08);
+      clone.updateMatrixWorld(true);
+      clone.traverse((o) => {
+        if (o.isSkinnedMesh && o.skeleton) o.skeleton.update();
+      });
+    } else if (slot === 'civilian') {
+      const hipsBone = clone.getObjectByName('mixamorigHips');
+      if (hipsBone) {
+        grp.userData.rootLock = {
+          hipsBone,
+          restHipsX: hipsBone.position.x,
+          restHipsZ: hipsBone.position.z
+        };
+      }
+    }
 
     clone.traverse((o) => {
       if (o.isMesh) {

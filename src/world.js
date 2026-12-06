@@ -25,7 +25,7 @@ export const MAPS = [
     short: 'Balcón 2.º piso · Avenida urbana',
     desc: 'Balcón bajo sobre avenida con tránsito en vivo, caseta de escalera cubierta al iniciar, torre lateral (+2.4 m) y troneras.',
     bounds: { minX: -7.4, maxX: 7.4, minZ: -2.05, maxZ: 9.2 },
-    spawn: { x: 4.8, y: 0, z: 4.6, yaw: 0.68 },
+    spawn: { x: 4.8, y: 0, z: 4.85, yaw: 1.24 },
     groundY: -7.5,
     archStyle: 'downtown',
     cityPreset: 'downtown'
@@ -37,7 +37,7 @@ export const MAPS = [
     short: 'Obrador · Grúas torre y esqueletos',
     desc: 'Primer piso en obra frente a grúas torre y edificios en hormigón armado. Arrancás a cubierto en el núcleo de ascensor.',
     bounds: { minX: -7.8, maxX: 7.8, minZ: -2.05, maxZ: 9.4 },
-    spawn: { x: 5.0, y: 0, z: 5.2, yaw: 0.68 },
+    spawn: { x: 5.0, y: 0, z: 5.45, yaw: 1.24 },
     groundY: -4.2,
     archStyle: 'construction',
     cityPreset: 'canyon'
@@ -49,7 +49,7 @@ export const MAPS = [
     short: 'Muelle bajo · Fábrica, chimeneas y grúas',
     desc: 'Muelle al ras del canal frente al complejo fabril de ladrillo y chapa con chimeneas altas, silos y grúas portuarias.',
     bounds: { minX: -8.2, maxX: 8.2, minZ: -2.05, maxZ: 9.4 },
-    spawn: { x: -5.2, y: 0, z: 6.0, yaw: -0.68 },
+    spawn: { x: -5.2, y: 0, z: 6.25, yaw: -1.24 },
     groundY: -1.8,
     archStyle: 'industrial',
     cityPreset: 'harbor',
@@ -62,7 +62,7 @@ export const MAPS = [
     short: 'Viaducto roto · Pórticos y galpones',
     desc: 'Puente vial colapsado frente a la continuación de la autopista elevada, pórticos verdes y galpones industriales laterales.',
     bounds: { minX: -8.0, maxX: 8.0, minZ: -2.05, maxZ: 9.4 },
-    spawn: { x: -4.9, y: 0, z: 6.6, yaw: -0.68 },
+    spawn: { x: -4.9, y: 0, z: 6.85, yaw: -1.24 },
     groundY: -6.0,
     archStyle: 'viaduct',
     cityPreset: 'viaduct'
@@ -278,15 +278,15 @@ function ensureUv12(geo) {
 }
 
 function createCharacterAssets(aniso = 2) {
-  // Non-overlapping window frame proud of facade wall (anchor sits at b.d/2 + 0.22)
-  const winSillB = new THREE.BoxGeometry(2.26, 0.14, 0.28);
-  winSillB.translate(0, -1.17, 0.08);
-  const winSillT = new THREE.BoxGeometry(2.26, 0.14, 0.28);
-  winSillT.translate(0, 1.17, 0.06);
-  const winJambL = new THREE.BoxGeometry(0.14, 2.20, 0.22);
-  winJambL.translate(-1.02, 0, 0.05);
-  const winJambR = new THREE.BoxGeometry(0.14, 2.20, 0.22);
-  winJambR.translate(1.02, 0, 0.05);
+  // Deep 3D window alcove proud of facade wall (anchor sits at b.d/2 + 0.46)
+  const winSillB = new THREE.BoxGeometry(2.28, 0.14, 0.68);
+  winSillB.translate(0, -1.17, -0.10);
+  const winSillT = new THREE.BoxGeometry(2.28, 0.14, 0.68);
+  winSillT.translate(0, 1.17, -0.10);
+  const winJambL = new THREE.BoxGeometry(0.14, 2.20, 0.66);
+  winJambL.translate(-1.02, 0, -0.10);
+  const winJambR = new THREE.BoxGeometry(0.14, 2.20, 0.66);
+  winJambR.translate(1.02, 0, -0.10);
   const winFrameMerged = mergeGeometries([winSillB, winSillT, winJambL, winJambR], false);
   winSillB.dispose(); winSillT.dispose(); winJambL.dispose(); winJambR.dispose();
 
@@ -296,7 +296,7 @@ function createCharacterAssets(aniso = 2) {
   const G = {
     winBack: new THREE.PlaneGeometry(1.90, 2.22),
     winFrameMerged,
-    winSash: new THREE.PlaneGeometry(1.90, 0.68),
+    winSash: new THREE.PlaneGeometry(1.90, 0.44),
     mrFrame: new THREE.PlaneGeometry(2.44, 2.95),
     helmet: new THREE.SphereGeometry(0.198, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6),
     decoyStick: new THREE.CylinderGeometry(0.022, 0.024, 1.45, 6),
@@ -374,20 +374,20 @@ function createCharacterAssets(aniso = 2) {
 function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern', pbr = null) {
   const { G, M } = assets;
   const back = new THREE.Mesh(G.winBack, M.interior);
-  back.position.z = -0.06;
+  back.position.z = -0.34;
   root.add(back);
 
   if (!isMR) {
     const frame = new THREE.Mesh(G.winFrameMerged, M.winTrim);
     const sash = new THREE.Mesh(G.winSash, M.winGlass);
-    sash.position.set(0, 0.76, 0.34);
+    sash.position.set(0, 0.90, 0.24);
     sash.renderOrder = 2;
     root.add(frame, sash);
   }
 
   const fig = new THREE.Group();
-  fig.position.set((Math.random() - 0.5) * 0.42, -1.10, 0.16);
-  fig.scale.set(1, 0.001, 1);
+  fig.position.set((Math.random() - 0.5) * 0.34, -1.10, 0.18);
+  fig.scale.set(1, 0.35, 1);
   root.add(fig);
 
   if (type === 'decoy') {
@@ -402,7 +402,7 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
     const ht = new THREE.Mesh(G.hHead, M.hit);
     ht.position.y = 1.15;
     fig.add(stick, helm, hh, ht);
-    return { fig, ht, hh, gun: null, glint: null, arm: null, mixer: null };
+    return { fig, ht, hh, gun: null, glint: null, arm: null, mixer: null, rootLock: null };
   }
 
   const isE = type === 'enemy' || type === 'ace';
@@ -410,11 +410,13 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
 
   let mixer = null;
   let charAnchors = null;
+  let rootLock = null;
   if (pbr) {
     const built = pbr.instantiateCharacterSync(isE ? 'enemy' : 'civ', faction, isAce);
     fig.add(built.root);
     mixer = built.mixer;
     charAnchors = built.root?.userData?.anchors || null;
+    rootLock = built.root?.userData?.rootLock || null;
   }
 
   const ht = new THREE.Mesh(G.hTorso, M.hit);
@@ -431,11 +433,19 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
   if (isE) {
     gun = new THREE.Group();
     if (charAnchors?.grip) gun.position.copy(charAnchors.grip.position);
-    else gun.position.set(0.18, 1.14, 0.18);
+    else gun.position.set(-0.08, 1.30, 0.24);
     if (pbr) {
       const wModel = pbr.instantiateWeaponSync(faction === 'wehrmacht' ? 'mosin' : 'sniper');
       wModel.rotation.y = Math.PI; // flip so -Z barrel points +Z outward from window
-      wModel.scale.setScalar(0.88);
+      wModel.scale.set(1.45, 1.45, 1.28);
+      wModel.traverse((o) => {
+        if (o.isMesh && o.material && !Array.isArray(o.material)) {
+          o.material = o.material.clone();
+          o.material.color.setHex(faction === 'wehrmacht' ? 0x6b4b32 : 0x22262b);
+          o.material.metalness = 0.55;
+          o.material.roughness = 0.42;
+        }
+      });
       gun.add(wModel);
     }
     if (faction === 'syndicate') {
@@ -444,11 +454,10 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
       lsr.position.set(0, 0.02, 17.5);
       gun.add(lsr);
     }
-    gun.rotation.x = 0.55;
     fig.add(gun);
 
     const glintColor = isAce ? 0xcce8ff : 0xff3b2a;
-    const glintSize = isAce ? 1.65 : 2.5;
+    const glintSize = isAce ? 1.85 : 2.6;
     const glintMat = new THREE.SpriteMaterial({
       map: glowTex,
       color: glintColor,
@@ -459,13 +468,13 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
     });
     glint = new THREE.Sprite(glintMat);
     glint.scale.set(glintSize, glintSize, 1);
-    glint.position.set(0.18, 1.24, 0.74);
+    glint.position.set(0, 0.09, 0.58);
     glint.renderOrder = 3;
     glint.visible = false;
-    fig.add(glint);
+    gun.add(glint);
   }
 
-  return { fig, ht, hh, gun, glint, arm: null, mixer };
+  return { fig, ht, hh, gun, glint, arm: null, mixer, rootLock };
 }
 
 /* ---------------- Sistema de fachadas PBR compartidas ---------------- */
@@ -1423,13 +1432,13 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   }
 
   function addSpawnShelter(sx, sz, wallMatKey, roofMatKey, openSide = 1) {
-    // Full head-to-toe protective room so player never spawns exposed to enemy fire
+    // Full head-to-toe L-baffled shelter room with a 2.2m unobstructed side doorway
     addBox(3.4, 2.45, 0.32, sx, 1.225, sz - 1.4, wallMatKey);
     addBox(0.32, 2.45, 3.0, sx - openSide * 1.56, 1.225, sz, wallMatKey);
     addBox(3.4, 2.45, 0.32, sx, 1.225, sz + 1.4, wallMatKey);
-    addBox(0.32, 2.45, 1.18, sx + openSide * 1.56, 1.225, sz - 0.81, wallMatKey);
+    addBox(0.32, 2.45, 0.56, sx + openSide * 1.56, 1.225, sz - 1.12, wallMatKey);
     addBox(3.6, 0.2, 3.2, sx, 2.55, sz, roofMatKey, { walk: false });
-    addTacticalMirror(sx + openSide * 1.66, 1.42, sz - 0.18, -0.52 * openSide);
+    addTacticalMirror(sx + openSide * 1.66, 1.42, sz - 0.92, -0.52 * openSide);
   }
 
   const mapHelpers = {
@@ -1525,9 +1534,9 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       addLadder(sx + 1.32, sz + 0.3, 1.4, 2.8, -Math.PI / 2, sx + 0.6, sz + 0.3);
       addLadder(sx - 1.72, sz + 0.4, 0, 2.8, Math.PI / 2, sx - 0.8, sz + 0.4);
 
-      addClimbCrate(1.35, 0.9, 1.35, 1.6, 0, 2.6, 'crate', 0, 0, 'pallet bajo', 'wooden_crate');
-      addClimbCrate(1.45, 1.7, 1.45, 1.6, 0, 4.1, 'crate', 0, 0, 'pallet alto', 'military_crate');
-      addProp('sandbag', 1.2, 0.85, 0.35, 1.6, 1.7, 3.45);
+      addClimbCrate(1.35, 0.9, 1.35, 0.75, 0, 2.5, 'crate', 0, 0, 'pallet bajo', 'wooden_crate');
+      addClimbCrate(1.45, 1.7, 1.45, 0.75, 0, 4.0, 'crate', 0, 0, 'pallet alto', 'military_crate');
+      addProp('sandbag', 1.2, 0.85, 0.35, 0.75, 1.7, 3.35);
 
       addTacticalMirror(-1.75, 1.45, -0.92, -0.55);
       addTacticalMirror(1.65, 1.45, -0.92, 0.55);
@@ -2200,6 +2209,11 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     }
   }
 
+  function setExternalMapActive(active) {
+    state.externalMapActive = !!active;
+    setSplatActive(active || state.splatActive);
+  }
+
   return {
     BASE,
     MAPS,
@@ -2218,6 +2232,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     setWorldVisible,
     setMrPassThroughMode,
     setScopePassMode,
-    setSplatActive
+    setSplatActive,
+    setExternalMapActive
   };
 }

@@ -77,8 +77,8 @@ export const SPECIAL_OPS = [
     faction: 'wehrmacht',
     kills: 6,
     conc: 2,
-    aimT: 3.1,
-    idleT: [1.3, 2.8],
+    aimT: 2.6,
+    idleT: [1.0, 2.1],
     civEvery: 5.5,
     civMax: 3,
     maxDist: 175,
@@ -191,7 +191,7 @@ registerMap(
     short: 'Ruina 1.º piso · Plaza bombardeada',
     desc: 'Planta baja elevada del almacén Univermag frente a la plaza en ruinas y la fábrica bombardeada. Iniciás en búnker cubierto.',
     bounds: { minX: -7.8, maxX: 7.8, minZ: -2.05, maxZ: 9.4 },
-    spawn: { x: 5.0, y: 0, z: 5.4, yaw: 0.68 },
+    spawn: { x: 5.0, y: 0, z: 5.65, yaw: 1.24 },
     groundY: -4.5,
     cityPreset: 'stalingrad_plaza',
     noTraffic: true
@@ -242,7 +242,7 @@ registerMap(
       addClimbCrate(1.2, 0.82, 1.2, px - 2.6, 0, pz - 1.4, 'crate', 0, 0, 'escombros', 'wooden_crate');
       addClimbCrate(1.2, 1.62, 1.2, px - 2.6, 0, pz - 0.1, 'scorchedBrick', 0.85, 0, 'muro roto', 'concrete_barrier');
 
-      addProp('barrel_stove', 0.92, 1.35, 0.92, 3.1, 0, 5.8);
+      addProp('barrel_stove', 0.92, 1.35, 0.92, 6.35, 0, 1.45);
 
       addTacticalMirror(-0.88, 1.42, -1.0, -0.56);
       addTacticalMirror(1.08, 1.42, -1.0, 0.56);
@@ -315,7 +315,7 @@ registerMap(
     short: 'Trinchera a ras · Bosque de pinos',
     desc: 'Trinchera hundida en la nieve a nivel del bosque de pinos y puestos de madera soviéticos, con refugio techado al iniciar.',
     bounds: { minX: -8.0, maxX: 8.0, minZ: -2.05, maxZ: 9.4 },
-    spawn: { x: 5.0, y: 0, z: 5.4, yaw: 0.68 },
+    spawn: { x: 5.0, y: 0, z: 5.65, yaw: 1.24 },
     groundY: -0.6,
     cityPreset: 'arctic_forest',
     noTraffic: true
@@ -359,7 +359,7 @@ registerMap(
 
       addClimbCrate(1.3, 0.88, 1.3, 0.4, 0, 2.6, 'crate', 0, 0, 'caja ártica', 'military_crate');
       addClimbCrate(1.35, 1.35, 1.35, 2.2, 0, 1.8, 'logWood', 0, 0, 'pila de leña', 'wooden_crate');
-      addProp('barrel_stove', 0.85, 1.25, 0.85, 3.0, 0, 5.8);
+      addProp('barrel_stove', 0.85, 1.25, 0.85, 6.35, 0, 1.45);
 
       addTacticalMirror(-1.02, 1.42, -1.0, -0.56);
       addTacticalMirror(1.02, 1.42, -1.0, 0.56);
@@ -421,7 +421,7 @@ registerMap(
     short: 'Patio de adobe · Minaretes',
     desc: 'Azotea baja de adobe frente al mercado polvoriento y minaretes de vigilancia, con cuarto techado seguro al empezar.',
     bounds: { minX: -7.8, maxX: 7.8, minZ: -2.05, maxZ: 9.4 },
-    spawn: { x: -5.0, y: 0, z: 5.4, yaw: -0.68 },
+    spawn: { x: -5.0, y: 0, z: 5.65, yaw: -1.24 },
     groundY: -3.6,
     cityPreset: 'desert_town',
     noTraffic: true
@@ -449,7 +449,7 @@ registerMap(
       addClimbCrate(1.25, 0.88, 1.25, mx + 2.5, 0, mz - 0.8, 'crate', 0, 0, 'bloque adobe 1', 'wooden_crate');
       addClimbCrate(1.25, 1.75, 1.25, mx + 2.5, 0, mz + 0.55, 'sandstone', -1.1, 0, 'bloque adobe 2', 'concrete_barrier');
 
-      addProp('propane_tank', 1.8, 2.1, 1.8, -1.6, 0, 5.8);
+      addProp('propane_tank', 1.8, 2.1, 1.8, -6.25, 0, 1.45);
 
       addTacticalMirror(-0.94, 1.45, -1.04, -0.56);
       addTacticalMirror(1.04, 1.45, -1.04, 0.56);
@@ -508,7 +508,7 @@ registerMap(
     short: 'Rascacielos nocturno · Neón y lluvia',
     desc: 'Único escenario en gran altura entre torres de neón bajo tormenta eléctrica, con lounge VIP blindado al comenzar.',
     bounds: { minX: -8.0, maxX: 8.0, minZ: -2.05, maxZ: 9.4 },
-    spawn: { x: 5.0, y: 0, z: 5.4, yaw: 0.68 },
+    spawn: { x: 5.0, y: 0, z: 5.65, yaw: 1.24 },
     groundY: -24.0,
     cityPreset: 'noir_towers',
     noTraffic: false

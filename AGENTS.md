@@ -18,8 +18,9 @@
 2. **Directo en `public/models/`**: si ya exportaste un `.glb` comprimido, reemplazá el archivo correspondiente en `public/models/` y revisá `public/models/manifest.json` para ajustar escala o rotación si hace falta.
 3. Si borrás o dejás vacío un `.glb` de `public/models/`, el motor renderiza automáticamente una caja wireframe táctica como placeholder hasta que pongas el modelo definitivo.
 
-## Escaneo real con 3D Gaussian Splatting
+## Escaneo real con 3D Gaussian Splatting y Biblioteca Compartida (`/shared/maps/`)
 - El menú incluye carga local de archivos `.splat`, `.ply`, `.spz` o `.ksplat` usando `@sparkjsdev/spark` (carga diferida) como fondo fotorrealista mientras los colisionadores invisibles (`solidBoxes`, `walkSurfaces`, `climbables`, `coverOcc`) mantienen la física intacta.
+- Además, Ventana Roja está conectado al cargador universal `/shared/map-loader.js` y la biblioteca compartida `/shared/maps/manifest.json` (ver [AGENTS.md](../AGENTS.md) en la raíz del workspace): cualquier escaneo sincronizado desde Quest 3 (`npm run sync-quest-scans`) o elegido en el Hub (`?map=<id>`) oculta la sala virtual y activa sus `colliderMeshes` reales para disparos, impactos y piso.
 
 ## Meta Quest Agentic Tools (`metavr` MCP)
 Este proyecto incluye `.mcp.json` y `.vscode/mcp.json` configurados con `@meta-quest/metavr`:

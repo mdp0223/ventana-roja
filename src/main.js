@@ -27,7 +27,7 @@ const store = {
 
 /* ---------------- Niveles de Campaña y Arsenal Completo ---------------- */
 const LEVELS = [
-  { name: 'Mañana tranquila', time: 'day', kills: 6, conc: 1, aimT: 4.0, idleT: [2.0, 4.0], civEvery: 5.8, civMax: 2, maxDist: 105, hitChance: 0.55 },
+  { name: 'Mañana tranquila', time: 'day', kills: 6, conc: 2, aimT: 2.8, idleT: [1.1, 2.2], civEvery: 5.2, civMax: 2, maxDist: 105, hitChance: 0.55 },
   { name: 'Hora pico', time: 'day', kills: 8, conc: 2, aimT: 3.4, idleT: [1.5, 3.4], civEvery: 4.0, civMax: 3, maxDist: 140, hitChance: 0.64 },
   { name: 'Atardecer', time: 'dusk', kills: 10, conc: 2, aimT: 2.9, idleT: [1.2, 2.9], civEvery: 3.4, civMax: 4, maxDist: 999, hitChance: 0.7 },
   { name: 'Toque de queda', time: 'night', kills: 13, conc: 3, aimT: 2.5, idleT: [1.0, 2.4], civEvery: 3.0, civMax: 5, maxDist: 999, hitChance: 0.76 },
@@ -265,6 +265,8 @@ let overlayToggleCd = 0;
 let lastPanelKey = '';
 let lastVrHelpKey = '';
 let vrHelpHover = false;
+let sharedMapApi = null;
+let activeSharedMap = null;
 
 function updateHelpActionLabels() {
   const th = $('helpToggleHudBtn');
@@ -1018,6 +1020,9 @@ function eyePos(out) {
 }
 function rebuildRay() {
   rayList = mode === 'mr' ? [] : world.state.occluders.slice();
+  if (mode !== 'mr' && activeSharedMap?.colliderMeshes?.length) {
+    rayList.push(...activeSharedMap.colliderMeshes);
+  }
   for (const t of targets) rayList.push(t.ht, t.hh);
 }
 function countActive(type) {
@@ -1041,7 +1046,7 @@ function pickSlot(maxDist, preferHigh = false) {
     if (b.occupied.has(key)) continue;
     const lx = -b.w / 2 + (c + 0.5) * 3.05;
     const ly = -b.h / 2 + (r + 0.5) * 3.55;
-    const lz = b.d / 2 + 0.22;
+    const lz = b.d / 2 + 0.46;
     const wp = new THREE.Vector3(lx, ly, lz).applyMatrix4(b.matrixWorld);
     if (wp.y < minWinY) continue;
     const checkFrom = k % 2 === 0 ? refA : refB;
@@ -1090,6 +1095,8 @@ function spawn(type) {
     type,
     root: pl.root,
     fig: parts.fig,
+    baseX: parts.fig.position.x,
+    phase: Math.random() * Math.PI * 2,
     release: pl.release,
     state: 'in',
     t: 0,
@@ -1099,7 +1106,8 @@ function spawn(type) {
     gun: parts.gun,
     glint: parts.glint,
     arm: parts.arm,
-    mixer: parts.mixer
+    mixer: parts.mixer,
+    rootLock: parts.rootLock
   };
   t.ht.userData.t = t;
   t.hh.userData.t = t;
@@ -1124,6 +1132,8 @@ function targetPos(t) {
   return t.root.getWorldPosition(new THREE.Vector3());
 }
 
+const _aimLoc = new THREE.Vector3();
+
 function updateTargets(dt) {
   const pd = world.state.playerDecoy;
   const decoyUp = !!(pd && pd.raised && decoyActiveT > 0);
@@ -1132,9 +1142,15 @@ function updateTargets(dt) {
   for (const t of targets.slice()) {
     t.t += dt;
     if (t.mixer) t.mixer.update(dt);
+    if (t.rootLock?.hipsBone) {
+      t.rootLock.hipsBone.position.x = t.rootLock.restHipsX;
+      t.rootLock.hipsBone.position.z = t.rootLock.restHipsZ;
+    }
+
     if (t.state === 'in') {
-      const k = Math.min(1, t.t / 0.35);
-      t.fig.scale.y = Math.max(0.001, k);
+      const k = Math.min(1, t.t / 0.38);
+      t.fig.scale.y = 0.35 + 0.65 * k;
+      t.fig.position.x = t.baseX + (1 - k) * (t.baseX >= 0 ? 0.32 : -0.32);
       if (k >= 1) {
         t.state = 'idle';
         t.t = 0;
@@ -1153,6 +1169,16 @@ function updateTargets(dt) {
         continue;
       }
       if (t.arm) t.arm.rotation.z = Math.sin(t.t * 5.5) * 0.45 - 0.35;
+
+      if (t.type === 'enemy' || t.type === 'ace') {
+        t.fig.position.x = THREE.MathUtils.clamp(t.baseX + Math.sin(t.t * 1.65 + t.phase) * 0.36, -0.52, 0.52);
+        t.fig.rotation.y = Math.sin(t.t * 2.15 + t.phase) * 0.48;
+        if (t.gun) t.gun.rotation.set(0.06 + Math.sin(t.t * 1.5) * 0.05, 0, 0);
+      } else {
+        t.fig.position.x = Math.sin(t.t * 1.35 + t.phase) * 0.44;
+        t.fig.rotation.y = Math.cos(t.t * 1.35 + t.phase) * 0.35;
+      }
+
       if (decoyUp && (t.type === 'enemy' || t.type === 'ace')) {
         t.state = 'aim';
         t.t = 0;
@@ -1173,9 +1199,21 @@ function updateTargets(dt) {
       }
     } else if (t.state === 'aim') {
       t.root.updateWorldMatrix(true, true);
-      t.gun.lookAt(aimFocus);
+      _aimLoc.copy(aimFocus);
+      t.root.worldToLocal(_aimLoc);
+      const dx = _aimLoc.x - t.fig.position.x;
+      const dz = Math.max(0.5, _aimLoc.z - t.fig.position.z);
+      const dy = _aimLoc.y - (t.fig.position.y + 1.30);
+      const targetYaw = THREE.MathUtils.clamp(Math.atan2(dx, dz) + 0.14, -0.75, 0.75);
+      t.fig.rotation.y += (targetYaw - t.fig.rotation.y) * Math.min(1, dt * 8.5);
+      const aimPitch = THREE.MathUtils.clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.55);
+      if (t.gun) t.gun.rotation.set(aimPitch, -0.14, 0);
+
       t.glint.visible = true;
-      t.glint.material.opacity = Math.min(1, t.t / 0.38) * (0.62 + 0.38 * Math.sin(t.t * 15));
+      t.glint.material.opacity = Math.min(1, t.t / 0.32) * (0.68 + 0.32 * Math.sin(t.t * 16));
+      const gSc = 2.2 + 0.9 * (0.5 + 0.5 * Math.sin(t.t * 14));
+      t.glint.scale.set(gSc, gSc, 1);
+
       if (t.t >= t.dur) {
         enemyFire(t);
         t.state = 'out';
@@ -1184,7 +1222,8 @@ function updateTargets(dt) {
       }
     } else if (t.state === 'out') {
       const k = 1 - Math.min(1, t.t / 0.3);
-      t.fig.scale.y = Math.max(0.001, k);
+      t.fig.scale.y = 0.35 + 0.65 * k;
+      t.fig.position.x += (t.baseX >= 0 ? 0.35 : -0.35) * dt * 2.2;
       if (k <= 0) {
         const wasAce = t.type === 'ace';
         removeTarget(t);
@@ -1233,6 +1272,65 @@ sparkInst.frustumCulled = false;
 for (let i = 0; i < SPARK_CAP; i++) sparkInst.setMatrixAt(i, _zeroM);
 sparkInst.instanceMatrix.needsUpdate = true;
 scene.add(sparkInst);
+
+const TRACER_CAP = 16;
+const enemyTracers = [];
+const tracerGeo = new THREE.CylinderGeometry(0.035, 0.014, 2.8, 6);
+tracerGeo.rotateX(Math.PI / 2);
+const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffc45c, fog: false });
+const tracerInst = new THREE.InstancedMesh(tracerGeo, tracerMat, TRACER_CAP);
+tracerInst.frustumCulled = false;
+for (let i = 0; i < TRACER_CAP; i++) tracerInst.setMatrixAt(i, _zeroM);
+tracerInst.instanceMatrix.needsUpdate = true;
+scene.add(tracerInst);
+
+function spawnEnemyTracer(muzzleOrigin, aimTarget, chance, isDecoy = false) {
+  if (enemyTracers.length >= TRACER_CAP) {
+    const old = enemyTracers.shift();
+    if (old?.glow) {
+      scene.remove(old.glow);
+      old.glow.visible = false;
+      if (spriteAddPool.length < 24) spriteAddPool.push(old.glow);
+    }
+  }
+  const dir = aimTarget.clone().sub(muzzleOrigin);
+  const totalDist = Math.max(0.5, dir.length());
+  dir.divideScalar(totalDist);
+  const glow = allocSprite(true);
+  glow.material.map = glowTex;
+  glow.material.color.setHex(0xff8e36);
+  glow.material.opacity = 0.92;
+  glow.position.copy(muzzleOrigin);
+  glow.scale.set(0.85, 0.85, 1);
+  scene.add(glow);
+  enemyTracers.push({
+    muzzleOrigin: muzzleOrigin.clone(),
+    aimTarget: aimTarget.clone(),
+    pos: muzzleOrigin.clone(),
+    dir,
+    speed: 135,
+    totalDist,
+    traveled: 0,
+    smokeAcc: 0,
+    chance,
+    isDecoy,
+    glow
+  });
+}
+
+function clearEnemyTracers() {
+  for (const tr of enemyTracers) {
+    if (tr.glow) {
+      scene.remove(tr.glow);
+      tr.glow.visible = false;
+      if (spriteAddPool.length < 24) spriteAddPool.push(tr.glow);
+    }
+  }
+  enemyTracers.length = 0;
+  for (let i = 0; i < TRACER_CAP; i++) tracerInst.setMatrixAt(i, _zeroM);
+  tracerInst.instanceMatrix.needsUpdate = true;
+  tracerInst.userData.hadActive = false;
+}
 
 function ejectShell(originPos, rightDir) {
   if (shells.length >= SHELL_CAP) shells.shift();
@@ -1531,6 +1629,90 @@ function updateFx(dt) {
     }
   }
 
+  if (enemyTracers.length > 0 || tracerInst.userData.hadActive) {
+    for (let i = enemyTracers.length - 1; i >= 0; i--) {
+      const tr = enemyTracers[i];
+      const step = tr.speed * dt;
+      const prevPos = tr.pos.clone();
+      const nextDist = Math.min(tr.totalDist, tr.traveled + step);
+      const segLen = nextDist - tr.traveled;
+      tr.pos.copy(tr.muzzleOrigin).addScaledVector(tr.dir, nextDist);
+      tr.traveled = nextDist;
+      if (tr.glow) tr.glow.position.copy(tr.pos);
+      tr.smokeAcc += dt;
+      if (tr.smokeAcc >= 0.06) {
+        tr.smokeAcc = 0;
+        puffAt(tr.pos.clone(), 0.36, 0xd0c9bc, 0.42, 1.3);
+      }
+
+      const blockers = mode === 'mr' ? (world.state.mrOccluders || []) : world.state.occluders;
+      if (!tr.isDecoy && blockers.length > 0 && segLen > 0.02) {
+        coverRay.set(prevPos, tr.dir);
+        coverRay.far = segLen;
+        const hits = coverRay.intersectObjects(blockers, false);
+        if (hits.length > 0) {
+          const imp = hits[0].point.clone();
+          spawnSparks(imp, 10);
+          flashAt(imp, 0xffd27a, 0.85, 0.16);
+          puffAt(imp, 0.75, 0xb5ada0, 0.75, 2.0);
+          sfx.whiz();
+          if (imp.distanceTo(eyePos(V1)) < 4.2) toast('🛡️ ¡Cobertura bloqueó el disparo!');
+          if (tr.glow) {
+            scene.remove(tr.glow);
+            tr.glow.visible = false;
+            if (spriteAddPool.length < 24) spriteAddPool.push(tr.glow);
+          }
+          enemyTracers.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (tr.traveled >= tr.totalDist - 0.05) {
+        if (tr.glow) {
+          scene.remove(tr.glow);
+          tr.glow.visible = false;
+          if (spriteAddPool.length < 24) spriteAddPool.push(tr.glow);
+        }
+        enemyTracers.splice(i, 1);
+        if (!tr.isDecoy && state === 'playing') {
+          const curEye = eyePos(V1);
+          const headH = getLocalHeadHeight();
+          const curChest = curEye.clone();
+          curChest.y -= Math.min(0.28, Math.max(0.05, headH * 0.22));
+          const covered = blockers.length > 0
+            && isPointBlockedFrom(tr.muzzleOrigin, curEye, blockers)
+            && isPointBlockedFrom(tr.muzzleOrigin, curChest, blockers);
+          const dodged = curEye.distanceTo(tr.aimTarget) > 0.62;
+          if (covered || dodged) {
+            sfx.whiz();
+            kick = Math.max(kick, 0.004);
+            toast(covered ? '🛡️ ¡Te cubriste a tiempo!' : '💨 ¡Esquivaste el disparo!');
+          } else if (Math.random() < tr.chance) {
+            playerHit();
+          } else {
+            sfx.whiz();
+            kick = Math.max(kick, 0.005);
+            toast('¡Pasó rozando! Buscá cobertura');
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < TRACER_CAP; i++) {
+      if (i < enemyTracers.length) {
+        const tr = enemyTracers[i];
+        _fxQ.setFromUnitVectors(V3.set(0, 0, 1), tr.dir);
+        _fxS.set(1, 1, 1);
+        _fxM.compose(tr.pos, _fxQ, _fxS);
+        tracerInst.setMatrixAt(i, _fxM);
+      } else {
+        tracerInst.setMatrixAt(i, _zeroM);
+      }
+    }
+    tracerInst.instanceMatrix.needsUpdate = true;
+    tracerInst.userData.hadActive = enemyTracers.length > 0;
+  }
+
   if (hurtT > 0) hurtT = Math.max(0, hurtT - dt);
   const ho = (hurtT / 0.6) * 0.78;
   $('hurt').style.opacity = ho.toFixed(3);
@@ -1556,9 +1738,23 @@ function getPlayerWorldXZ() {
   return { x: dolly.position.x + ho.x, z: dolly.position.z + ho.z };
 }
 
+const _sharedFloorRay = new THREE.Raycaster();
+const _sharedFloorOrigin = new THREE.Vector3();
+const _sharedDownDir = new THREE.Vector3(0, -1, 0);
+
 function findFloorY(wx, wz, footY) {
   if (mode === 'mr') return 0;
-  let best = 0;
+  let best = activeSharedMap ? (activeSharedMap.floorY ?? 0) : 0;
+  if (activeSharedMap?.colliderMeshes?.length) {
+    _sharedFloorOrigin.set(wx, footY + 0.9, wz);
+    _sharedFloorRay.set(_sharedFloorOrigin, _sharedDownDir);
+    _sharedFloorRay.far = 5.0;
+    const hits = _sharedFloorRay.intersectObjects(activeSharedMap.colliderMeshes, false);
+    if (hits.length && hits[0].point.y <= footY + 0.5) {
+      best = Math.max(best, hits[0].point.y);
+    }
+    return best;
+  }
   for (const s of world.state.walkSurfaces) {
     if (wx >= s.minX && wx <= s.maxX && wz >= s.minZ && wz <= s.maxZ) {
       if (s.topY <= footY + 0.5 && s.topY > best) best = s.topY;
@@ -1848,6 +2044,9 @@ let vrTwoHandBrace = false;
 function pollGamepads(dt) {
   const s = renderer.xr.getSession();
   if (!s) return;
+  if (sharedMapApi?.updateSharedMapCalibrationVR(s, dt, { camera })) {
+    return;
+  }
   let calibMoved = false, moveX = 0, moveY = 0, lookX = 0, lookY = 0, rightStickRotating = false;
   const nextA = { left: false, right: false, none: false };
   const nextB = { left: false, right: false, none: false };
@@ -2699,19 +2898,21 @@ function enemyFire(t) {
   const headH = getLocalHeadHeight();
   const chest = eye.clone();
   chest.y -= Math.min(0.28, Math.max(0.05, headH * 0.22));
-  const toward = eye.clone().sub(winPos).normalize();
-  const muzzleOrigin = winPos.clone().add(new THREE.Vector3(0, 0.18, 0)).addScaledVector(toward, 0.55);
+  const gunWorld = t.gun ? t.gun.getWorldPosition(new THREE.Vector3()) : winPos.clone().add(new THREE.Vector3(0, 0.2, 0));
+  const toward = eye.clone().sub(gunWorld).normalize();
+  const muzzleOrigin = gunWorld.clone().addScaledVector(toward, 0.75);
 
-  flashAt(muzzleOrigin, 0xffcf70, 2.3, 0.11);
+  flashAt(muzzleOrigin, 0xffe082, 3.8, 0.22);
+  puffAt(muzzleOrigin, 1.85, 0xd8d2c6, 2.3, 2.5);
   sfx.distant(winPos);
 
   if (pd && pd.raised && decoyActiveT > 0 && mode !== 'mr') {
     const blockers = world.state.occluders;
     if (!isPointBlockedFrom(muzzleOrigin, pd.worldPos, blockers)) {
-      addStreak(muzzleOrigin, pd.worldPos, 0xffa45c, 0.22);
+      spawnEnemyTracer(muzzleOrigin, pd.worldPos, 0, true);
       flashAt(pd.worldPos, 0xffe49c, 0.85, 0.14);
       sfx.clang(pd.worldPos);
-      puffAt(muzzleOrigin, 1.9, 0xd8d3ca, 3.6, 2.6);
+      puffAt(muzzleOrigin, 2.1, 0xd8d3ca, 3.6, 2.6);
       pd.raised = false;
       decoyActiveT = 0;
       toast('🪖 ¡Mordió el señuelo! ¡Mirá el humo en su ventana!');
@@ -2720,41 +2921,9 @@ function enemyFire(t) {
     }
   }
 
-  if (mode !== 'mr') {
-    const blockers = world.state.occluders;
-    const hitEye = isPointBlockedFrom(muzzleOrigin, eye, blockers);
-    const hitChest = isPointBlockedFrom(muzzleOrigin, chest, blockers);
-    if (hitEye && hitChest) {
-      const imp = hitEye.point;
-      addStreak(muzzleOrigin, imp, 0xff7b4a, 0.14);
-      puffAt(imp, 0.55, 0xa8a095, 0.55, 1.8);
-      flashAt(imp, 0xffd27a, 0.48, 0.08);
-      sfx.whiz();
-      toast('🛡️ ¡Cobertura bloqueó el disparo!');
-      return;
-    }
-  } else if (world.state.mrOccluders && world.state.mrOccluders.length > 0) {
-    const mrBlockers = world.state.mrOccluders;
-    const hitEye = isPointBlockedFrom(muzzleOrigin, eye, mrBlockers);
-    const hitChest = isPointBlockedFrom(muzzleOrigin, chest, mrBlockers);
-    if (hitEye && hitChest) {
-      const imp = hitEye.point;
-      addStreak(muzzleOrigin, imp, 0xff7b4a, 0.14);
-      puffAt(imp, 0.45, 0xa8a095, 0.45, 1.6);
-      sfx.whiz();
-      toast('🛡️ ¡Pared real bloqueó el disparo!');
-      return;
-    }
-  }
-
-  const targetSample = eye.clone().add(new THREE.Vector3(rand(-0.12, 0.12), rand(-0.08, 0.08), rand(-0.12, 0.12)));
-  addStreak(muzzleOrigin, targetSample, 0xff5a36, 0.15);
+  const aimTarget = eye.clone().add(new THREE.Vector3(rand(-0.08, 0.08), rand(-0.06, 0.06), rand(-0.08, 0.08)));
   const chance = t.type === 'ace' ? Math.min(0.92, L.hitChance + 0.16) : L.hitChance;
-  if (Math.random() < chance) playerHit();
-  else {
-    sfx.whiz();
-    toast('¡Pasó rozando! Buscá cobertura');
-  }
+  spawnEnemyTracer(muzzleOrigin, aimTarget, chance, false);
 }
 
 function playerHit(customMsg) {
@@ -2804,7 +2973,7 @@ function updateThreatArc() {
     d.normalize();
     const xDot = d.dot(rgt);
     const zDot = d.dot(fwd);
-    const urgency = Math.min(1, t.t / Math.max(0.5, t.dur));
+    const urgency = t.t > t.dur - 0.75 ? 0.92 + 0.08 * Math.sin(time * 24) : Math.min(0.85, t.t / Math.max(0.5, t.dur));
     if (xDot < -0.25) tl = Math.max(tl, urgency);
     else if (xDot > 0.25) tr = Math.max(tr, urgency);
     else if (zDot > 0) tc = Math.max(tc, urgency * 0.65);
@@ -3394,6 +3563,14 @@ function resetPlayerToMapSpawn() {
   handGrab[0] = handGrab[1] = null;
   vrYaw = initYaw;
   vrPitch = 0;
+  if (activeSharedMap?.spawnPoint) {
+    dolly.position.set(
+      activeSharedMap.spawnPoint[0] || 0,
+      activeSharedMap.spawnPoint[1] || 0,
+      activeSharedMap.spawnPoint[2] || 0
+    );
+    return;
+  }
   if (renderer.xr.isPresenting) {
     dolly.rotation.y = 0;
     const ho = getHeadOffsetXZ(vrYaw);
@@ -3426,6 +3603,7 @@ function computeMissionWind() {
 function startPlay() {
   for (const rk of rockets.slice()) scene.remove(rk.grp);
   rockets.length = 0;
+  clearEnemyTracers();
   shells.length = 0;
   sparks.length = 0;
   shellInst.userData.hadActive = true;
@@ -3471,8 +3649,8 @@ function startPlay() {
   breathExhausted = false;
   breathHeld = false;
   if (world.state.playerDecoy) world.state.playerDecoy.raised = false;
-  enemyTimer = 2.8;
-  civTimer = 1.8;
+  enemyTimer = 0.85;
+  civTimer = 2.4;
   decoyTimer = 5.0;
   triggerHeldVR = mouseFireHeld = keyFireHeld = touchFireHeld = false;
   applyWeaponVisuals();
@@ -3537,6 +3715,7 @@ function hideActive() {
   }
   for (const rk of rockets.slice()) scene.remove(rk.grp);
   rockets.length = 0;
+  clearEnemyTracers();
 }
 
 function levelComplete() {
@@ -4736,10 +4915,13 @@ function updateFlatCam(dt) {
     const showScope = scoped && fovNow < 34;
     $('scope').hidden = !showScope;
     $('cross').hidden = showScope;
-  } else {
+  } else if (state === 'menu') {
     dolly.position.set(1.05, 0, -1.55);
     camera.position.set(0, 1.48, 0);
     camera.rotation.set(-0.02 + Math.sin(time * 0.07) * 0.025, Math.sin(time * 0.06) * 0.42, 0);
+  } else {
+    $('scope').hidden = true;
+    $('cross').hidden = true;
   }
 }
 
@@ -5155,3 +5337,38 @@ if ('AmbientLightSensor' in window) {
   } catch {}
 }
 checkVR();
+
+async function initSharedMapSupport() {
+  try {
+    sharedMapApi = await import(/* @vite-ignore */ '/shared/map-loader.js');
+    sharedMapApi.mountSharedMapHud({
+      onClear: () => {
+        activeSharedMap = null;
+        world.setExternalMapActive(false);
+        rebuildRay();
+      }
+    });
+    const selectedId = sharedMapApi.getSelectedMapFromUrlOrStorage();
+    if (!selectedId) return;
+    activeSharedMap = await sharedMapApi.loadSharedMap(scene, selectedId, {
+      renderer,
+      camera,
+      THREE,
+      onActivate: () => {
+        world.setExternalMapActive(true);
+        rebuildRay();
+      },
+      onRestore: () => {
+        activeSharedMap = null;
+        world.setExternalMapActive(false);
+        rebuildRay();
+      },
+      onCalibrate: () => {
+        rebuildRay();
+      }
+    });
+  } catch (err) {
+    console.warn('[shared-map] Sin mapa compartido:', err?.message || err);
+  }
+}
+initSharedMapSupport();
