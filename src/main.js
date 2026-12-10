@@ -321,6 +321,7 @@ let lastVrHelpKey = '';
 let vrHelpHover = false;
 let sharedMapApi = null;
 let activeSharedMap = null;
+let xrKit = null;
 
 function isManualReloadDefault() {
   return !!(activeOp ? activeOp.manualReloadDefault : L?.manualReloadDefault);
@@ -1246,21 +1247,51 @@ panel.frustumCulled = false;
 panel.visible = false;
 scene.add(panel);
 
+const vrHudRig = new THREE.Group();
+scene.add(vrHudRig);
+const vrHudDir = new THREE.Vector3(0, 0, -1);
+let vrHudSnapNext = true;
+const _hudCamFwd = new THREE.Vector3();
+const _hudTargetPos = new THREE.Vector3();
+
+function updateLazyHudRig(dt, snap = false) {
+  if (!renderer.xr.isPresenting) {
+    vrHudSnapNext = true;
+    return;
+  }
+  const eye = eyePos(V1);
+  camera.getWorldDirection(_hudCamFwd);
+  _hudCamFwd.y = THREE.MathUtils.clamp(_hudCamFwd.y, -0.35, 0.35);
+  _hudCamFwd.normalize();
+  if (snap || vrHudSnapNext) {
+    vrHudDir.copy(_hudCamFwd);
+    vrHudSnapNext = false;
+  } else {
+    const angle = vrHudDir.angleTo(_hudCamFwd);
+    if (angle > 0.22) {
+      vrHudDir.lerp(_hudCamFwd, Math.min(1, dt * 6.5)).normalize();
+    }
+  }
+  _hudTargetPos.copy(eye).addScaledVector(vrHudDir, 1.22);
+  vrHudRig.position.copy(_hudTargetPos);
+  vrHudRig.lookAt(eye);
+  vrHudRig.updateMatrixWorld(true);
+}
+
 const vrHelpCanvas = document.createElement('canvas');
 vrHelpCanvas.width = 320;
 vrHelpCanvas.height = 108;
 const vrHelpTex = new THREE.CanvasTexture(vrHelpCanvas);
 vrHelpTex.colorSpace = THREE.SRGBColorSpace;
 const vrHelpBtn = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.168, 0.057),
+  new THREE.PlaneGeometry(0.185, 0.062),
   new THREE.MeshBasicMaterial({ map: vrHelpTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
 );
-vrHelpBtn.position.set(-0.27, 0.24, -0.90);
-vrHelpBtn.lookAt(0, 0, 0);
+vrHelpBtn.position.set(-0.34, 0.28, 0);
 vrHelpBtn.renderOrder = 994;
 vrHelpBtn.frustumCulled = false;
 vrHelpBtn.visible = false;
-camera.add(vrHelpBtn);
+vrHudRig.add(vrHelpBtn);
 
 const vrAmmoCanvas = document.createElement('canvas');
 vrAmmoCanvas.width = 400;
@@ -1268,15 +1299,14 @@ vrAmmoCanvas.height = 204;
 const vrAmmoTex = new THREE.CanvasTexture(vrAmmoCanvas);
 vrAmmoTex.colorSpace = THREE.SRGBColorSpace;
 const vrAmmoCorner = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.205, 0.105),
+  new THREE.PlaneGeometry(0.225, 0.115),
   new THREE.MeshBasicMaterial({ map: vrAmmoTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
 );
-vrAmmoCorner.position.set(0.27, 0.24, -0.90);
-vrAmmoCorner.lookAt(0, 0, 0);
+vrAmmoCorner.position.set(0.34, 0.28, 0);
 vrAmmoCorner.renderOrder = 994;
 vrAmmoCorner.frustumCulled = false;
 vrAmmoCorner.visible = false;
-camera.add(vrAmmoCorner);
+vrHudRig.add(vrAmmoCorner);
 let lastAmmoCornerKey = '';
 
 function updateAmmoCorner(force = false) {
@@ -1288,8 +1318,8 @@ function updateAmmoCorner(force = false) {
   const isDry = isLimitedAmmoActive() && isEmpty && reserveAmmo <= 0;
   const isLow = !isEmpty && ammo <= lowThresh;
   const prog = reloading ? Math.max(0, Math.min(1, 1 - reloadT / Math.max(0.01, reloadDur))) : ammo / Math.max(1, W.mag);
-  const progQ = Math.round(prog * 40);
-  const pulseOn = isEmpty && Math.floor(time * 3.2) % 2 === 0;
+  const progQ = Math.round(prog * 16);
+  const pulseOn = isEmpty && Math.floor(time * 2.0) % 2 === 0;
   const resTag = isLimitedAmmoActive() ? `+${reserveAmmo}` : `/${W.mag}`;
   const vrGrenSt = vrHeldGrenade ? (vrHeldGrenade.pinPulled ? 2 : 1) : 0;
   const dev = getInputDeviceKind();
@@ -1504,14 +1534,14 @@ toastCanvas.height = 92;
 const toastTex = new THREE.CanvasTexture(toastCanvas);
 toastTex.colorSpace = THREE.SRGBColorSpace;
 const toastMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.54, 0.069),
+  new THREE.PlaneGeometry(0.62, 0.079),
   new THREE.MeshBasicMaterial({ map: toastTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
 );
-toastMesh.position.set(0, -0.18, -0.92);
+toastMesh.position.set(0, -0.22, 0);
 toastMesh.renderOrder = 996;
 toastMesh.frustumCulled = false;
 toastMesh.visible = false;
-camera.add(toastMesh);
+vrHudRig.add(toastMesh);
 
 const hurtSphere = new THREE.Mesh(
   new THREE.SphereGeometry(0.4, 16, 12),
@@ -1540,14 +1570,14 @@ vrTechCanvas.height = 196;
 const vrTechTex = new THREE.CanvasTexture(vrTechCanvas);
 vrTechTex.colorSpace = THREE.SRGBColorSpace;
 const vrTechHud = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.32, 0.13),
+  new THREE.PlaneGeometry(0.36, 0.146),
   new THREE.MeshBasicMaterial({ map: vrTechTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
 );
-vrTechHud.position.set(-0.22, -0.15, -0.76);
+vrTechHud.position.set(-0.34, -0.2, 0);
 vrTechHud.renderOrder = 995;
 vrTechHud.frustumCulled = false;
 vrTechHud.visible = false;
-camera.add(vrTechHud);
+vrHudRig.add(vrTechHud);
 
 function drawVrTechHud() {
   if (!vrTechHud.visible) return;
@@ -2237,6 +2267,72 @@ function placement(preferHigh = false, prePickedSlot = null) {
   return { root, release: () => s.b.occupied.delete(s.key), building: s.b, isStreet: false, windowSlot: null };
 }
 
+function applyDepthOcclusionToTree(rootObj) {
+  if (!rootObj || !xrKit?.mr?.applyDepthOcclusion) return;
+  rootObj.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    if (Array.isArray(o.material)) o.material.forEach((m) => xrKit.mr.applyDepthOcclusion(m));
+    else xrKit.mr.applyDepthOcclusion(o.material);
+  });
+}
+
+function applyEnemySkeletalPose(t, crouch01 = 0, aim01 = 1, flinch01 = 0, dead01 = 0) {
+  const rb = t.fig?.userData?.rigBones;
+  if (!rb) return false;
+  const rotB = (b, ax, rad) => {
+    if (!b || Math.abs(rad) < 1e-4) return;
+    _fxQ.setFromAxisAngle(ax, rad);
+    b.quaternion.multiply(_fxQ);
+  };
+  const axX = V1.set(1, 0, 0);
+  const axY = V2.set(0, 1, 0);
+  const axZ = V3.set(0, 0, 1);
+
+  if (dead01 > 0) {
+    t.fig.scale.y = 1.0;
+    t.fig.position.y = t.baseY - dead01 * 0.56;
+    rotB(rb.lUpLeg, axX, -0.95 * dead01);
+    rotB(rb.lLeg, axX, 1.55 * dead01);
+    rotB(rb.rUpLeg, axX, -0.85 * dead01);
+    rotB(rb.rLeg, axX, 1.45 * dead01);
+    rotB(rb.spine, axX, 0.55 * dead01);
+    rotB(rb.spine1, axZ, 0.38 * dead01);
+    rotB(rb.rArm, axZ, -0.85 * dead01);
+    rotB(rb.lArm, axZ, 0.85 * dead01);
+    rotB(rb.head, axX, -0.45 * dead01);
+    return true;
+  }
+
+  t.fig.scale.y = 1.0;
+  t.fig.position.y = t.baseY - crouch01 * 0.42;
+
+  if (crouch01 > 0.01) {
+    rotB(rb.lUpLeg, axX, -0.88 * crouch01);
+    rotB(rb.lLeg, axX, 1.48 * crouch01);
+    rotB(rb.rUpLeg, axX, -0.84 * crouch01);
+    rotB(rb.rLeg, axX, 1.44 * crouch01);
+    rotB(rb.spine, axX, 0.34 * crouch01);
+  }
+
+  // Shouldered aiming pose layered smoothly on top of Idle animation
+  const armAmt = 0.45 + 0.55 * aim01;
+  rotB(rb.rArm, axZ, 0.48 * armAmt);
+  rotB(rb.rArm, axX, 1.05 * armAmt);
+  rotB(rb.rFore, axX, 1.22 * armAmt);
+  rotB(rb.lArm, axZ, 0.46 * armAmt);
+  rotB(rb.lArm, axX, -1.28 * armAmt);
+  rotB(rb.lFore, axX, -0.82 * armAmt);
+  rotB(rb.head, axY, -0.14 * aim01);
+  rotB(rb.head, axX, 0.08 * aim01);
+
+  if (flinch01 > 0.01) {
+    rotB(rb.spine1, axX, -0.42 * flinch01);
+    rotB(rb.spine1, axY, Math.sin(flinch01 * 12) * 0.28 * flinch01);
+    rotB(rb.head, axX, -0.35 * flinch01);
+  }
+  return true;
+}
+
 function spawn(type, prePickedSlot = null, persistent = false, role = 'sniper', spawnOpts = {}) {
   const pl = placement(type === 'ace', prePickedSlot);
   if (!pl) return false;
@@ -2309,14 +2405,19 @@ function spawn(type, prePickedSlot = null, persistent = false, role = 'sniper', 
   if (persistent) {
     if (stanceMode === 'posted_hidden') {
       t.fig.visible = true;
-      t.fig.scale.y = hideScaleY;
+      if (!applyEnemySkeletalPose(t, 1 - (hideScaleY - 0.35) / 0.65, 0.1, 0, 0)) {
+        t.fig.scale.y = hideScaleY;
+      }
       t.fig.position.x = hideX;
       t.fig.position.z = hideZ;
     } else {
       t.fig.visible = false;
-      t.fig.scale.y = 0.35;
+      if (!applyEnemySkeletalPose(t, 1.0, 0, 0, 0)) {
+        t.fig.scale.y = 0.35;
+      }
     }
   }
+  applyDepthOcclusionToTree(t.fig);
   if (t.glassPane && !t.windowSlot) t.glassPane.userData.target = t;
   t.ht.userData.t = t;
   t.hh.userData.t = t;
@@ -2385,9 +2486,10 @@ function updateTargets(dt) {
 
   for (const t of targets.slice()) {
     t.t += dt;
+    const flinch01 = t.flinchT > 0 ? Math.min(1, t.flinchT / 0.35) : 0;
     if (t.flinchT > 0) {
       t.flinchT = Math.max(0, t.flinchT - dt);
-      t.fig.rotation.x = -0.22 * (t.flinchT / 0.35);
+      if (!t.fig?.userData?.rigBones) t.fig.rotation.x = -0.22 * flinch01;
     } else if (t.state !== 'dead') {
       t.fig.rotation.x = 0;
     }
@@ -2404,7 +2506,9 @@ function updateTargets(dt) {
         t.fig.visible = true;
         t.fig.position.x += (t.hideX - t.fig.position.x) * Math.min(1, dt * 8);
         t.fig.position.z += (t.hideZ - t.fig.position.z) * Math.min(1, dt * 8);
-        t.fig.scale.y = t.hideScaleY + Math.sin(t.t * 1.4 + t.phase) * 0.015;
+        if (!applyEnemySkeletalPose(t, 0.55, 0.25, flinch01, 0)) {
+          t.fig.scale.y = t.hideScaleY + Math.sin(t.t * 1.4 + t.phase) * 0.015;
+        }
         t.fig.rotation.y = Math.sin(t.t * 0.9 + t.phase) * 0.14;
       } else {
         t.fig.visible = false;
@@ -2417,17 +2521,23 @@ function updateTargets(dt) {
         t.state = 'in';
         t.t = 0;
         t.fig.visible = true;
-        if (t.stanceMode !== 'posted_hidden') t.fig.scale.y = 0.35;
+        if (t.stanceMode !== 'posted_hidden' && !applyEnemySkeletalPose(t, 1.0, 0.1, 0, 0)) {
+          t.fig.scale.y = 0.35;
+        }
         rebuildRay();
       }
     } else if (t.state === 'in') {
       const k = Math.min(1, t.t / 0.38);
       if (t.stanceMode === 'posted_hidden') {
-        t.fig.scale.y = t.hideScaleY + (0.94 - t.hideScaleY) * k;
+        if (!applyEnemySkeletalPose(t, 0.55 * (1 - k), k * 0.7, flinch01, 0)) {
+          t.fig.scale.y = t.hideScaleY + (0.94 - t.hideScaleY) * k;
+        }
         t.fig.position.x = THREE.MathUtils.lerp(t.hideX, t.baseX * 0.55, k);
         t.fig.position.z = THREE.MathUtils.lerp(t.hideZ, t.baseZ, k);
       } else {
-        t.fig.scale.y = 0.35 + 0.65 * k;
+        if (!applyEnemySkeletalPose(t, 1 - k, k * 0.8, flinch01, 0)) {
+          t.fig.scale.y = 0.35 + 0.65 * k;
+        }
         t.fig.position.x = t.baseX + (1 - k) * (t.baseX >= 0 ? 0.32 : -0.32);
         t.fig.position.z = t.baseZ;
       }
@@ -2453,6 +2563,7 @@ function updateTargets(dt) {
       if (t.arm) t.arm.rotation.z = Math.sin(t.t * 5.5) * 0.45 - 0.35;
 
       if (t.type === 'enemy' || t.type === 'ace') {
+        applyEnemySkeletalPose(t, 0, 0.55, flinch01, 0);
         t.fig.position.x = THREE.MathUtils.clamp(t.baseX + Math.sin(t.t * 1.65 + t.phase) * 0.36, -0.52, 0.52);
         t.fig.rotation.y = Math.sin(t.t * 2.15 + t.phase) * 0.48;
         if (t.gun) t.gun.rotation.set(0.06 + Math.sin(t.t * 1.5) * 0.05, 0, 0);
@@ -2487,6 +2598,7 @@ function updateTargets(dt) {
         }
       }
     } else if (t.state === 'aim') {
+      applyEnemySkeletalPose(t, 0, 1.0, flinch01, 0);
       t.root.updateWorldMatrix(true, true);
       _aimLoc.copy(aimFocus);
       t.root.worldToLocal(_aimLoc);
@@ -2539,6 +2651,7 @@ function updateTargets(dt) {
         }
       }
     } else if (t.state === 'burst') {
+      applyEnemySkeletalPose(t, 0, 1.0, flinch01, 0);
       t.glint.visible = true;
       t.burstCd -= dt;
       if (t.burstCd <= 0 && t.burstLeft > 0) {
@@ -2553,6 +2666,7 @@ function updateTargets(dt) {
         t.glint.visible = false;
       }
     } else if (t.state === 'reload') {
+      applyEnemySkeletalPose(t, 0.35, 0.2, flinch01, 0);
       if (t.gun) t.gun.rotation.set(0.32 + Math.sin(t.t * 8) * 0.08, 0.15, 0);
       if (t.t >= t.dur) {
         t.state = 'out';
@@ -2561,11 +2675,15 @@ function updateTargets(dt) {
     } else if (t.state === 'out') {
       const k = 1 - Math.min(1, t.t / 0.3);
       if (t.stanceMode === 'posted_hidden') {
-        t.fig.scale.y = t.hideScaleY + (0.94 - t.hideScaleY) * k;
+        if (!applyEnemySkeletalPose(t, 0.55 * (1 - k), k * 0.6, flinch01, 0)) {
+          t.fig.scale.y = t.hideScaleY + (0.94 - t.hideScaleY) * k;
+        }
         t.fig.position.x = THREE.MathUtils.lerp(t.hideX, t.baseX * 0.55, k);
         t.fig.position.z = THREE.MathUtils.lerp(t.hideZ, t.baseZ, k);
       } else {
-        t.fig.scale.y = 0.35 + 0.65 * k;
+        if (!applyEnemySkeletalPose(t, 1 - k, k * 0.5, flinch01, 0)) {
+          t.fig.scale.y = 0.35 + 0.65 * k;
+        }
         t.fig.position.x += (t.baseX >= 0 ? 0.35 : -0.35) * dt * 2.2;
       }
       if (k <= 0) {
@@ -2575,6 +2693,23 @@ function updateTargets(dt) {
           t.dur = boosted ? rand(1.4, 2.5) : rand(2.2, 4.0);
           t.fig.visible = t.stanceMode === 'posted_hidden';
           if (t.glint) t.glint.visible = false;
+          // Occasional tactical cover relocation so enemies aren't glued to one window all mission
+          if (mode !== 'mr' && !t.windowSlot && Math.random() < 0.35) {
+            const nextSlot = pickSlot(L.maxDist, false, { preferStreet: t.isStreet });
+            if (nextSlot && nextSlot.wp && nextSlot.wp.distanceTo(t.root.position) < 14) {
+              const oldRoot = t.root;
+              const oldRel = t.release;
+              const nextPl = placement(false, nextSlot);
+              if (nextPl) {
+                nextPl.root.add(t.fig);
+                t.root = nextPl.root;
+                t.release = nextPl.release;
+                t.building = nextPl.building || null;
+                oldRel?.();
+                oldRoot.parent?.remove(oldRoot);
+              }
+            }
+          }
           rebuildRay();
         } else {
           const wasAce = t.type === 'ace';
@@ -2586,8 +2721,10 @@ function updateTargets(dt) {
       }
     } else if (t.state === 'dead') {
       const k = Math.min(1, t.t / 0.48);
-      t.fig.rotation.x = -k * 1.35;
-      t.fig.position.y = t.baseY - k * 0.45;
+      if (!applyEnemySkeletalPose(t, 0, 0, 0, k)) {
+        t.fig.rotation.x = -k * 1.35;
+        t.fig.position.y = t.baseY - k * 0.45;
+      }
       if (t.t > 0.95) removeTarget(t);
     }
   }
@@ -3144,7 +3281,7 @@ function clearDebris() {
   debrisInst.userData.hadActive = false;
 }
 
-const DECAL_CAP = 32;
+const DECAL_CAP = 64;
 let decalIdx = 0;
 const decalCanvas = document.createElement('canvas');
 decalCanvas.width = 64;
@@ -3152,10 +3289,10 @@ decalCanvas.height = 64;
 (() => {
   const g = decalCanvas.getContext('2d');
   const grad = g.createRadialGradient(32, 32, 3, 32, 32, 28);
-  grad.addColorStop(0.0, 'rgba(12, 10, 9, 0.96)');
-  grad.addColorStop(0.28, 'rgba(28, 24, 21, 0.85)');
-  grad.addColorStop(0.55, 'rgba(218, 206, 186, 0.48)');
-  grad.addColorStop(1.0, 'rgba(218, 206, 186, 0.0)');
+  grad.addColorStop(0.0, 'rgba(20, 18, 16, 0.96)');
+  grad.addColorStop(0.28, 'rgba(72, 66, 60, 0.86)');
+  grad.addColorStop(0.55, 'rgba(235, 228, 214, 0.55)');
+  grad.addColorStop(1.0, 'rgba(235, 228, 214, 0.0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
 })();
@@ -3172,8 +3309,18 @@ const decalMat = new THREE.MeshBasicMaterial({
 });
 const decalInst = new THREE.InstancedMesh(decalGeo, decalMat, DECAL_CAP);
 decalInst.frustumCulled = false;
-for (let i = 0; i < DECAL_CAP; i++) decalInst.setMatrixAt(i, _zeroM);
+const DECAL_SURFACE_COLORS = {
+  concrete: new THREE.Color(0x9a948c),
+  wood: new THREE.Color(0x8c5b36),
+  metal: new THREE.Color(0x748ca8),
+  glass: new THREE.Color(0xdbeafe)
+};
+for (let i = 0; i < DECAL_CAP; i++) {
+  decalInst.setMatrixAt(i, _zeroM);
+  decalInst.setColorAt(i, DECAL_SURFACE_COLORS.concrete);
+}
 decalInst.instanceMatrix.needsUpdate = true;
+if (decalInst.instanceColor) decalInst.instanceColor.needsUpdate = true;
 scene.add(decalInst);
 
 const _decalNorm = new THREE.Vector3();
@@ -3181,7 +3328,7 @@ const _decalNormalMat = new THREE.Matrix3();
 const _decalSpinQ = new THREE.Quaternion();
 const _zAxis = new THREE.Vector3(0, 0, 1);
 
-function spawnImpactDecal(point, normal, distM = 10) {
+function spawnImpactDecal(point, normal, distM = 10, surface = 'concrete') {
   if (!point) return;
   _decalNorm.copy(normal || _zAxis);
   if (_decalNorm.lengthSq() < 0.001) _decalNorm.set(0, 0, 1);
@@ -3194,8 +3341,10 @@ function spawnImpactDecal(point, normal, distM = 10) {
   V3.copy(point).addScaledVector(_decalNorm, 0.025);
   _fxM.compose(V3, _fxQ, _fxS);
   decalInst.setMatrixAt(decalIdx, _fxM);
+  decalInst.setColorAt(decalIdx, DECAL_SURFACE_COLORS[surface] || DECAL_SURFACE_COLORS.concrete);
   decalIdx = (decalIdx + 1) % DECAL_CAP;
   decalInst.instanceMatrix.needsUpdate = true;
+  if (decalInst.instanceColor) decalInst.instanceColor.needsUpdate = true;
 }
 
 function clearDecals() {
@@ -4238,6 +4387,7 @@ function pullVrGrenadePin(pullCtrl = null) {
 }
 
 function onTriggerDown(c) {
+  if (xrKit?.menu?.isOpen) return;
   initAudio();
   if (state === 'scan') {
     const o = eyePos(new THREE.Vector3());
@@ -4341,6 +4491,250 @@ const aLatch = {}, bLatch = {}, gripLatch = {}, stickBtnLatch = {};
 const gripDownAt = [0, 0], gripUsedOther = [false, false];
 const vrSmoothQ = new THREE.Quaternion();
 let vrTwoHandBrace = false;
+let snapTurnLatch = false;
+const _ikRear = new THREE.Vector3();
+const _ikFront = new THREE.Vector3();
+const _ikDir = new THREE.Vector3();
+const _ikUp = new THREE.Vector3();
+const _ikMat = new THREE.Matrix4();
+const _ikTargetQ = new THREE.Quaternion();
+const _ikParentInvQ = new THREE.Quaternion();
+const _ikRecoilQ = new THREE.Quaternion();
+const _ikRecoilEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+const handRifleAnchor = new THREE.Group();
+scene.add(handRifleAnchor);
+let handHeldGrenade = null;
+const handHudPokeLatch = { left: false, right: false };
+const _handTmpLocal = new THREE.Vector3();
+
+function updateHandTrackingVR(dt, xrHands, menuOpen) {
+  if (!xrHands) return;
+  const usingHands = xrHands.isUsingHands();
+  if (!usingHands) {
+    if (rifle.parent === handRifleAnchor) {
+      const fallbackCtrl = ctrls.find((c) => c.userData.src && c.userData.hand === 'right') || ctrls.find((c) => c.userData.src);
+      if (fallbackCtrl) attachRifle(fallbackCtrl);
+      else {
+        handRifleAnchor.remove(rifle);
+        rifle.visible = false;
+      }
+    }
+    if (handHeldGrenade) {
+      handHeldGrenade = null;
+      heldGrenadeMesh.visible = false;
+      if (heldGrenadeMesh.parent !== scene) scene.add(heldGrenadeMesh);
+    }
+    return;
+  }
+
+  if (menuOpen) {
+    triggerHeldVR = false;
+    return;
+  }
+
+  // 1. Direct index-finger poke & pinch-ray on vrHelpBtn and alertMesh (VR_BTNS)
+  for (const side of ['left', 'right']) {
+    const h = xrHands[side];
+    if (!h?.active) {
+      handHudPokeLatch[side] = false;
+      continue;
+    }
+
+    // Check vrHelpBtn poke / pinch
+    if (vrHelpBtn.visible) {
+      _handTmpLocal.copy(h.indexTipPos);
+      vrHelpBtn.worldToLocal(_handTmpLocal);
+      const inHelp = Math.abs(_handTmpLocal.x) <= 0.1 && Math.abs(_handTmpLocal.y) <= 0.04;
+      if (inHelp && _handTmpLocal.z > -0.04 && _handTmpLocal.z < 0.14) {
+        xrHands.setPokeProximity(side, 1 - Math.max(0, _handTmpLocal.z) / 0.14);
+      }
+      if (inHelp && _handTmpLocal.z > -0.025 && _handTmpLocal.z < 0.025) {
+        if (!handHudPokeLatch[side]) {
+          handHudPokeLatch[side] = true;
+          xrKit?.audio?.playUi?.('poke', h.indexTipPos);
+          if (state === 'playing') openHelpVR();
+          else if (state === 'help' || state === 'paused') resumeFromOverlayVR();
+        }
+        continue;
+      }
+      const helpHit = testRayHitsHelp(h.aimOrigin, h.aimDir);
+      if (helpHit) {
+        xrHands.setRayHit(side, h.aimOrigin.distanceTo(helpHit), helpHit);
+        if (h.pinchJustStarted) {
+          xrKit?.audio?.playUi?.('click', helpHit);
+          if (state === 'playing') openHelpVR();
+          else if (state === 'help' || state === 'paused') resumeFromOverlayVR();
+          continue;
+        }
+      }
+    }
+
+    // Check alertMesh (VR_BTNS) poke / pinch-ray
+    if (alertMesh.visible) {
+      _handTmpLocal.copy(h.indexTipPos);
+      alertMesh.worldToLocal(_handTmpLocal);
+      const u = _handTmpLocal.x / 1.02 + 0.5;
+      const v = _handTmpLocal.y / 0.72 + 0.5;
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && _handTmpLocal.z > -0.04 && _handTmpLocal.z < 0.14) {
+        xrHands.setPokeProximity(side, 1 - Math.max(0, _handTmpLocal.z) / 0.14);
+        if (_handTmpLocal.z < 0.028) {
+          const cx = u * 1024;
+          const cy = (1 - v) * 720;
+          const btn = VR_BTNS.find((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h);
+          if (btn && !handHudPokeLatch[side]) {
+            handHudPokeLatch[side] = true;
+            xrKit?.audio?.playUi?.('poke', h.indexTipPos);
+            invokeVrButton(btn.id);
+          }
+          continue;
+        }
+      }
+      uiRay.set(h.aimOrigin, h.aimDir);
+      uiRay.far = 4.0;
+      const hits = uiRay.intersectObject(alertMesh, false);
+      if (hits.length && hits[0].uv) {
+        xrHands.setRayHit(side, hits[0].distance, hits[0].point);
+        const cx = hits[0].uv.x * 1024;
+        const cy = (1 - hits[0].uv.y) * 720;
+        const btn = VR_BTNS.find((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h);
+        if (btn && vrHoverBtnId !== btn.id) {
+          vrHoverBtnId = btn.id;
+          drawAlertVR();
+        }
+        if (h.pinchJustStarted) {
+          xrKit?.audio?.playUi?.('click', hits[0].point);
+          if (btn) invokeVrButton(btn.id);
+          else if (vrAction) vrAction();
+        }
+        continue;
+      }
+    }
+
+    handHudPokeLatch[side] = false;
+  }
+
+  if (state !== 'playing') {
+    triggerHeldVR = false;
+    return;
+  }
+
+  // 2. Mount rifle onto dominant tracked hand & support true 2-point IK when both hands hold the rifle!
+  const domSide = xrHands.right.active ? 'right' : xrHands.left.active ? 'left' : null;
+  const offSide = domSide === 'right' && xrHands.left.active ? 'left' : domSide === 'left' && xrHands.right.active ? 'right' : null;
+  const domHand = domSide ? xrHands[domSide] : null;
+  const offHand = offSide ? xrHands[offSide] : null;
+
+  if (domHand) {
+    if (rifle.parent !== handRifleAnchor) {
+      handRifleAnchor.add(rifle);
+      rifle.visible = true;
+    }
+    handRifleAnchor.position.copy(domHand.palmPos);
+    handRifleAnchor.quaternion.copy(domHand.wristQuat);
+    handRifleAnchor.updateMatrixWorld(true);
+
+    if (offHand && !handHeldGrenade) {
+      const dist = domHand.palmPos.distanceTo(offHand.palmPos);
+      if (dist >= 0.15 && dist <= 0.62) {
+        applyTwoPointRifleIK(domHand.palmPos, offHand.palmPos, domHand.wristQuat, dt);
+      } else {
+        vrTwoHandBrace = false;
+        rifle.quaternion.identity();
+      }
+    } else {
+      vrTwoHandBrace = false;
+      rifle.quaternion.identity();
+    }
+
+    // Firing with dominant pinch or finger-gun gesture
+    if (domHand.pinchJustStarted || domHand.fingerGunFire) {
+      initAudio();
+      fireFromVR();
+    }
+    triggerHeldVR = Boolean(domHand.pinching && !domHand.gripping);
+  }
+
+  // 3. Off-hand / Armory / Reload / Grenades via bare hands
+  for (const side of ['left', 'right']) {
+    const h = xrHands[side];
+    if (!h?.active) continue;
+
+    if (h.gripJustStarted) {
+      const slot = getNearestArmorySlot();
+      if (slot && h.palmPos.distanceTo(slot.worldPos) < 0.55) {
+        swapWithArmorySlot(slot.slotIdx);
+        xrKit?.audio?.playUi?.('confirm', h.palmPos);
+        continue;
+      }
+      if (side === offSide && rifle.visible && h.palmPos.distanceTo(rifle.getWorldPosition(V2)) < 0.30) {
+        reload();
+        xrKit?.audio?.playUi?.('click', h.palmPos);
+        continue;
+      }
+    }
+  }
+
+  // Off-hand middle-pinch holds & throws armed grenade with real hand velocity
+  if (offHand) {
+    if (offHand.middlePinch && !handHeldGrenade && grenadeCount > 0) {
+      handHeldGrenade = { side: offSide };
+      scene.add(heldGrenadeMesh);
+      heldGrenadeMesh.visible = true;
+      if (heldGrenadeObj.pinRing) heldGrenadeObj.pinRing.visible = false;
+      heldGrenadeObj.led.material.color.setHex(0xff2b20);
+      sfx.grenadePin();
+      toast('🔥 ¡Granada armada! Soltá para lanzar');
+    } else if (handHeldGrenade && handHeldGrenade.side === offSide) {
+      if (offHand.middlePinch) {
+        heldGrenadeMesh.position.copy(offHand.palmPos);
+        heldGrenadeMesh.quaternion.copy(offHand.palmQuat);
+        const vThrow = offHand.getThrowVelocity().multiplyScalar(1.8);
+        if (vThrow.length() < 3) {
+          vThrow.copy(offHand.aimDir).multiplyScalar(14);
+          vThrow.y += 2.5;
+        }
+        updateGrenadePreview(offHand.palmPos, vThrow, true);
+      } else {
+        heldGrenadeMesh.visible = false;
+        hideGrenadePreview();
+        const vThrow = offHand.getThrowVelocity().multiplyScalar(2.1);
+        if (vThrow.length() < 3) {
+          vThrow.copy(offHand.aimDir).multiplyScalar(15);
+          vThrow.y += 2.8;
+        }
+        throwGrenade(offHand.palmPos.clone(), vThrow.clampLength(2.2, 34));
+        handHeldGrenade = null;
+      }
+    }
+  } else if (handHeldGrenade) {
+    heldGrenadeMesh.visible = false;
+    hideGrenadePreview();
+    handHeldGrenade = null;
+  }
+}
+
+function applyTwoPointRifleIK(rearPos, frontPos, upSourceQuat, dt) {
+  if (!rifle.parent) return;
+  _ikDir.subVectors(frontPos, rearPos);
+  const dist = _ikDir.length();
+  if (dist < 0.08) return;
+  _ikDir.divideScalar(dist);
+  _ikUp.set(0, 1, 0).applyQuaternion(upSourceQuat).normalize();
+  // lookAt places -Z from eye toward target
+  _ikMat.lookAt(rearPos, frontPos, _ikUp);
+  _ikTargetQ.setFromRotationMatrix(_ikMat);
+  if (!vrTwoHandBrace) {
+    vrSmoothQ.copy(_ikTargetQ);
+    vrTwoHandBrace = true;
+  } else {
+    const eyeD = scopeCam.getWorldPosition(V3).distanceTo(eyePos(V1));
+    const cheekWeld = eyeD < 0.28;
+    vrSmoothQ.slerp(_ikTargetQ, Math.min(1, dt * (cheekWeld ? 16 : 22)));
+  }
+  rifle.parent.getWorldQuaternion(_ikParentInvQ).invert();
+  rifle.quaternion.copy(_ikParentInvQ).multiply(vrSmoothQ);
+}
 
 function pollGamepads(dt) {
   const s = renderer.xr.getSession();
@@ -4348,6 +4742,7 @@ function pollGamepads(dt) {
   if (sharedMapApi?.updateSharedMapCalibrationVR(s, dt, { camera })) {
     return;
   }
+  if (xrKit?.menu?.isOpen) return;
   let calibMoved = false, moveX = 0, moveY = 0, lookX = 0, lookY = 0, rightStickRotating = false;
   const nextA = { left: false, right: false, none: false };
   const nextB = { left: false, right: false, none: false };
@@ -4417,33 +4812,51 @@ function pollGamepads(dt) {
   const effLookY = Math.abs(lookX) > 0.45 && Math.abs(lookY) < 0.28 ? 0 : lookY;
   const sx = shapeLookAxis(lookX);
   const sy = shapeLookAxis(effLookY);
+  const xrPrefs = xrKit?.getXRPrefs?.() || null;
   if (mode === 'vr' && state === 'playing' && (sx !== 0 || sy !== 0)) {
     rightStickRotating = true;
     const eyeClose = scopeRenderedActive && rifle.visible && scopeCam.getWorldPosition(V3).distanceTo(eyePos(V1)) < 0.14;
     const fineScale = eyeClose && Math.hypot(lookX, effLookY) < 0.55 ? 0.68 : 1.0;
     const mul = vrTurnMul * fineScale;
     const prevOff = getHeadOffsetXZ(vrYaw);
-    vrYaw -= sx * 2.7 * mul * dt;
+    if (xrPrefs?.turnMode === 'snap') {
+      if (Math.abs(lookX) > 0.62) {
+        if (!snapTurnLatch) {
+          const snapRad = ((lookX > 0 ? -1 : 1) * (xrPrefs.snapAngleDeg || 30) * Math.PI) / 180;
+          vrYaw += snapRad;
+          snapTurnLatch = true;
+        }
+      } else if (Math.abs(lookX) < 0.32) {
+        snapTurnLatch = false;
+      }
+    } else {
+      vrYaw -= sx * 2.7 * mul * dt;
+      vrPitch = THREE.MathUtils.clamp(vrPitch - sy * 1.9 * mul * dt, -1.12, 1.12);
+    }
     const nextOff = getHeadOffsetXZ(vrYaw);
     dolly.position.x += prevOff.x - nextOff.x;
     dolly.position.z += prevOff.z - nextOff.z;
-    vrPitch = THREE.MathUtils.clamp(vrPitch - sy * 1.9 * mul * dt, -1.12, 1.12);
     syncVrTurnRig();
     dolly.updateMatrixWorld(true);
+  } else {
+    snapTurnLatch = false;
   }
 
+  let moveMag = 0;
   if (mode === 'vr' && state === 'playing' && (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) && !handGrab[0] && !handGrab[1]) {
-    const mag = Math.hypot(moveX, moveY);
+    let mag = Math.hypot(moveX, moveY);
     if (mag > 1) {
       moveX /= mag;
       moveY /= mag;
+      mag = 1;
     }
+    moveMag = mag;
     const headH = getLocalHeadHeight();
     const canSprint = vrSprintActive && headH >= 1.15 && !breathExhausted && !scopeRenderedActive;
     if (vrSprintActive && (mag < 0.18 || breathExhausted)) vrSprintActive = false;
     const baseSpd = (headH < 0.62 ? 1.85 : headH < 1.15 ? 2.55 : 3.25) * (W.moveMul || 1.0);
     const spdPerSec = baseSpd * (canSprint ? 1.62 : 1.0);
-    playerMoveSpeed = spdPerSec * Math.min(1, mag);
+    playerMoveSpeed = spdPerSec * mag;
     const spd = spdPerSec * dt;
     const fwd = camera.getWorldDirection(new THREE.Vector3());
     fwd.y = 0;
@@ -4456,24 +4869,22 @@ function pollGamepads(dt) {
     playerMoveSpeed = 0;
   }
 
+  const locoMotion01 = Math.max(moveMag * (vrSprintActive ? 1.0 : 0.72), rightStickRotating ? 0.8 : 0);
+  xrKit?.vignette?.update?.(dt, locoMotion01);
+
   const otherCtrl = ctrls.find((c) => c !== rifle.parent && c.userData.src);
-  if (rifle.parent && otherCtrl) {
-    const rp = rifle.getWorldPosition(V1), op = otherCtrl.getWorldPosition(V2);
-    const brace = rp.distanceTo(op) < 0.36;
-    if (brace && !vrTwoHandBrace) {
-      vrSmoothQ.copy(rifle.parent.quaternion);
-      vrTwoHandBrace = true;
-    } else if (!brace) {
+  if (rifle.parent && rifle.parent !== handRifleAnchor && otherCtrl) {
+    rifle.parent.getWorldPosition(_ikRear);
+    otherCtrl.getWorldPosition(_ikFront);
+    const braceDist = _ikRear.distanceTo(_ikFront);
+    if (braceDist >= 0.12 && braceDist <= 0.56) {
+      rifle.parent.getWorldQuaternion(Q1);
+      applyTwoPointRifleIK(_ikRear, _ikFront, Q1, dt);
+    } else {
       vrTwoHandBrace = false;
       rifle.quaternion.identity();
     }
-    if (vrTwoHandBrace) {
-      const eyeD = scopeCam.getWorldPosition(V3).distanceTo(eyePos(V1));
-      const cheekWeld = eyeD < 0.28;
-      vrSmoothQ.slerp(rifle.parent.quaternion, Math.min(1, dt * (cheekWeld ? 4.8 : 8.5)));
-      rifle.quaternion.copy(rifle.parent.quaternion).invert().multiply(vrSmoothQ);
-    }
-  } else {
+  } else if (rifle.parent !== handRifleAnchor) {
     vrTwoHandBrace = false;
     rifle.quaternion.identity();
   }
@@ -5358,6 +5769,12 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
   }
 
   sfx.shot(W);
+  const gunProf = W.rocket ? 'bazooka'
+    : (W.id === 'sniper' || W.id === 'svd' || W.id === 'psg1' || W.id === 'wa2000' || W.id === 'm24' || W.id === 'm40' || W.id === 'kar98k' || W.id === 'mosin' || W.id === 'm28' || W.id === 'm76') ? 'sniper'
+    : W.id === 'shotgun' ? 'shotgun'
+    : (W.id === 'pistol' || W.id === 'mp5') ? 'pistol'
+    : 'rifle';
+  xrKit?.audio?.playGunshot?.(gunProf, muzzlePos || origin);
   if (W.id === 'sniper' || W.id === 'm40' || W.id === 'kar98k') {
     const cockWid = W.id;
     setTimeout(() => {
@@ -5478,7 +5895,14 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
       } else {
         _decalNorm.copy(shotDir).negate();
       }
-      spawnImpactDecal(h.point, _decalNorm, Math.round(h.distance));
+      const hitMat = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material;
+      const objName = String(h.object.name || hitMat?.name || '').toLowerCase();
+      const surface = h.object.userData?.breakableGlass || objName.includes('glass') ? 'glass'
+        : ((hitMat?.metalness ?? 0) >= 0.45 || objName.includes('metal') || objName.includes('car') || h.object.userData?.isWindowFrame) ? 'metal'
+        : ((hitMat?.color && hitMat.color.r > hitMat.color.b * 1.25 && hitMat.color.g < 0.55) || objName.includes('wood') || objName.includes('crate') || objName.includes('door')) ? 'wood'
+        : 'concrete';
+      spawnImpactDecal(h.point, _decalNorm, Math.round(h.distance), surface);
+      xrKit?.audio?.playImpact?.(surface, h.point, 0.78);
       puffAt(h.point, 0.5, 0xa39d92, 0.5, 1.6);
       flashAt(h.point, 0xffd28a, 0.25, 0.05);
       spawnSparks(h.point, 8);
@@ -8242,7 +8666,7 @@ async function enterMR() {
     return;
   }
   const wantDepth = !!$('mrDepthCheck')?.checked;
-  const optBase = ['local-floor', 'bounded-floor', 'plane-detection', 'mesh-detection', 'anchors', 'light-estimation'];
+  const optBase = ['local-floor', 'bounded-floor', 'hand-tracking', 'layers', 'plane-detection', 'mesh-detection', 'anchors', 'light-estimation'];
   const sessionInit = wantDepth
     ? {
         optionalFeatures: [...optBase, 'depth-sensing'],
@@ -8270,10 +8694,12 @@ async function enterMR() {
     }
     await renderer.xr.setSession(session);
     await negotiateQuestFrameRate(session);
+    await xrKit?.onSessionStart?.(session, true);
     initAudio();
     session.addEventListener('end', onXREnd);
     mode = 'mr';
-    renderer.shadowMap.enabled = false;
+    renderer.shadowMap.enabled = true;
+    vrHudSnapNext = true;
     dolly.position.set(0, 0, 0);
     dolly.rotation.y = 0;
     vrYaw = 0;
@@ -8288,6 +8714,8 @@ async function enterMR() {
     // Hide interior room geometry in MR (0 room draw calls); exterior shows inside window portal if detected
     world.setMrPassThroughMode(true, questMR.getStats().stencilActive);
     applyWeaponVisuals();
+    applyDepthOcclusionToTree(rifle);
+    applyDepthOcclusionToTree(targetsGroup);
     rebuildRay();
     placePanel();
     syncHudVisibility();
@@ -8306,12 +8734,16 @@ async function enterVR() {
     return;
   }
   try {
-    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
+    });
     await renderer.xr.setSession(session);
     await negotiateQuestFrameRate(session);
+    await xrKit?.onSessionStart?.(session, false);
     initAudio();
     session.addEventListener('end', onXREnd);
     mode = 'vr';
+    vrHudSnapNext = true;
     vrYaw = 0;
     vrPitch = 0;
     syncVrTurnRig();
@@ -8330,12 +8762,15 @@ async function enterVR() {
 
 function onXREnd() {
   const wasMR = mode === 'mr';
+  xrKit?.onSessionEnd?.();
   xrLightProbe = null;
   mrLightTip = '';
   lastXrFrame = null;
   lastRefSpace = null;
   triggerHeldVR = false;
   vrTwoHandBrace = false;
+  vrHudSnapNext = true;
+  handHeldGrenade = null;
   rifle.quaternion.identity();
   handGrab[0] = handGrab[1] = null;
   hasPrevCtrl = [false, false];
@@ -8580,7 +9015,9 @@ renderer.setAnimationLoop((now, xrFrame) => {
   if (renderer.xr.isPresenting) {
     lastXrFrame = xrFrame || null;
     lastRefSpace = renderer.xr.getReferenceSpace?.() || null;
+    const xrState = xrKit?.update?.(lastXrFrame, lastRefSpace, rawDt, ctrls);
     pollGamepads(rawDt);
+    updateHandTrackingVR(rawDt, xrKit?.hands, Boolean(xrState?.menuState?.open));
     if (mode === 'vr' && state === 'playing') updateVerticalPhysics(rawDt);
     syncVrTurnRig();
     if (mode === 'vr' && state === 'playing') {
@@ -8588,6 +9025,7 @@ renderer.setAnimationLoop((now, xrFrame) => {
       syncVrTurnRig();
     }
     dolly.updateMatrixWorld(true);
+    updateLazyHudRig(rawDt);
 
     if (mode === 'mr') {
       questMR.update(xrFrame, lastRefSpace, workTimeEmaMs, rawMs);
@@ -8621,8 +9059,13 @@ renderer.setAnimationLoop((now, xrFrame) => {
     vrRecoilPitch *= recDecay;
     vrRecoilYaw *= recDecay;
     rifle.position.z = recoil * 0.048;
-    rifle.rotation.x = recoil * 0.11 + vrRecoilPitch;
-    rifle.rotation.y = vrRecoilYaw;
+    if (vrTwoHandBrace) {
+      _ikRecoilQ.setFromEuler(_ikRecoilEuler.set(recoil * 0.11 + vrRecoilPitch, vrRecoilYaw, 0, 'YXZ'));
+      rifle.quaternion.multiply(_ikRecoilQ);
+    } else {
+      rifle.rotation.x = recoil * 0.11 + vrRecoilPitch;
+      rifle.rotation.y = vrRecoilYaw;
+    }
     updateCenterAlertVR(rawDt);
 
     vrTechHud.visible = vrTechHudEnabled;
@@ -8777,6 +9220,64 @@ async function initSharedMapSupport() {
     });
   } catch (err) {
     console.warn('[shared-map] Sin mapa compartido:', err?.message || err);
+  }
+
+  try {
+    const kitMod = await import(/* @vite-ignore */ '/shared/xr-kit.js');
+    xrKit = kitMod.createSharedXRExperience(THREE, {
+      renderer,
+      scene,
+      camera,
+      playerRig: dolly,
+      gameId: 'ventana-roja',
+      gameTitle: 'Ventana Roja',
+      environment: 'street',
+      handTheme: 'tactical',
+      directionalLight: world?.lights?.sun || null,
+      hemisphereLight: world?.lights?.hemi || null,
+      floorY: 0,
+      enableLocomotion: false,
+      mapLoader: sharedMapApi,
+      extraMenuActions: [
+        { id: 'weapon', label: '🔫 Cambiar Arma', closeAfter: false, onClick: () => invokeVrButton('weapon') },
+        { id: 'map', label: '🏙️ Cambiar Mapa / Op', closeAfter: false, onClick: () => invokeVrButton('map') },
+        { id: 'side', label: '🏳️ Cambiar Bando', closeAfter: false, onClick: () => invokeVrButton('side') },
+        { id: 'reload', label: '🔄 Recarga Manual', closeAfter: false, onClick: () => invokeVrButton('reload') },
+        { id: 'hud', label: '👁️ HUD On / Off', closeAfter: false, onClick: () => invokeVrButton('hud') }
+      ],
+      onRestart: () => invokeVrButton('play'),
+      onMapChange: async (nextMapId) => {
+        if (!sharedMapApi) return;
+        if (!nextMapId) {
+          sharedMapApi.unloadSharedMap(scene);
+          activeSharedMap = null;
+          world.setExternalMapActive(false);
+          rebuildRay();
+        } else {
+          activeSharedMap = await sharedMapApi.loadSharedMap(scene, nextMapId, {
+            renderer,
+            camera,
+            THREE,
+            onActivate: () => {
+              world.setExternalMapActive(true);
+              rebuildRay();
+            },
+            onRestore: () => {
+              activeSharedMap = null;
+              world.setExternalMapActive(false);
+              rebuildRay();
+            },
+            onCalibrate: () => rebuildRay()
+          });
+        }
+      }
+    });
+    const curSess = renderer.xr.getSession?.();
+    if (curSess) {
+      await xrKit.onSessionStart(curSess, mode === 'mr');
+    }
+  } catch (err) {
+    console.warn('[ventana-roja] Sin XR Kit compartido:', err?.message || err);
   }
 }
 initSharedMapSupport();

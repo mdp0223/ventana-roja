@@ -581,14 +581,14 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   sun.position.set(-85, 130, 45);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.near = 45;
-  sun.shadow.camera.far = 225;
-  sun.shadow.camera.left = -12;
-  sun.shadow.camera.right = 12;
-  sun.shadow.camera.top = 12;
-  sun.shadow.camera.bottom = -12;
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.02;
+  sun.shadow.camera.near = 15;
+  sun.shadow.camera.far = 240;
+  sun.shadow.camera.left = -38;
+  sun.shadow.camera.right = 38;
+  sun.shadow.camera.top = 38;
+  sun.shadow.camera.bottom = -38;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
   const skyCanvas = document.createElement('canvas');
@@ -2879,6 +2879,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     SKIES,
     charAssets,
     state,
+    lights: { sun, hemi },
     applyPalette,
     setExposureAndTemp,
     setMirrorMode,

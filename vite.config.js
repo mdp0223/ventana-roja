@@ -58,7 +58,7 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 2500,
     rollupOptions: {
-      external: ['/shared/map-loader.js']
+      external: (id) => id.startsWith('/shared/')
     }
   }
 });

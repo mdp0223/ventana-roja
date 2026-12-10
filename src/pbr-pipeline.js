@@ -434,7 +434,7 @@ export function createPbrPipeline(renderer, scene) {
     inner.position.set(-center.x, -center.y - (isBazooka ? 0.028 : 0.015), -scaledBox.max.z + (isBazooka ? 0.28 : 0.24));
     inner.traverse((o) => {
       if (o.isMesh) {
-        o.castShadow = false;
+        o.castShadow = true;
         o.receiveShadow = true;
       }
     });
@@ -569,7 +569,7 @@ export function createPbrPipeline(renderer, scene) {
     clone.rotation.y = entry?.facingOffsetY ?? 0;
 
     let mixer = null;
-    if (slot === 'civilian' && gltf.animations && gltf.animations.length > 0) {
+    if ((slot === 'civilian' || slot === 'enemy') && gltf.animations && gltf.animations.length > 0) {
       const clip = gltf.animations.find((a) => /idle/i.test(a.name))
         || gltf.animations.find((a) => !/tpose/i.test(a.name))
         || gltf.animations[0];
@@ -577,7 +577,10 @@ export function createPbrPipeline(renderer, scene) {
         mixer = new THREE.AnimationMixer(clone);
         const action = mixer.clipAction(clip);
         action.play();
-        if (/samba/i.test(clip.name)) {
+        if (slot === 'enemy') {
+          action.setEffectiveWeight(0.45);
+          action.timeScale = 0.8 + Math.random() * 0.3;
+        } else if (/samba/i.test(clip.name)) {
           action.timeScale = 0.28;
         }
         mixer.update(0.05);
@@ -605,23 +608,42 @@ export function createPbrPipeline(renderer, scene) {
     clone.position.y -= sb.min.y;
 
     if (slot === 'enemy') {
-      const rArm = clone.getObjectByName('mixamorigRightArm');
-      const rFore = clone.getObjectByName('mixamorigRightForeArm');
-      const lArm = clone.getObjectByName('mixamorigLeftArm');
-      const lFore = clone.getObjectByName('mixamorigLeftForeArm');
-      const headB = clone.getObjectByName('mixamorigHead');
+      const rigBones = {
+        hips: clone.getObjectByName('mixamorigHips'),
+        spine: clone.getObjectByName('mixamorigSpine'),
+        spine1: clone.getObjectByName('mixamorigSpine1'),
+        spine2: clone.getObjectByName('mixamorigSpine2'),
+        neck: clone.getObjectByName('mixamorigNeck'),
+        head: clone.getObjectByName('mixamorigHead'),
+        lArm: clone.getObjectByName('mixamorigLeftArm'),
+        lFore: clone.getObjectByName('mixamorigLeftForeArm'),
+        rArm: clone.getObjectByName('mixamorigRightArm'),
+        rFore: clone.getObjectByName('mixamorigRightForeArm'),
+        lUpLeg: clone.getObjectByName('mixamorigLeftUpLeg'),
+        lLeg: clone.getObjectByName('mixamorigLeftLeg'),
+        rUpLeg: clone.getObjectByName('mixamorigRightUpLeg'),
+        rLeg: clone.getObjectByName('mixamorigRightLeg')
+      };
+      grp.userData.rigBones = rigBones;
+      if (rigBones.hips) {
+        grp.userData.rootLock = {
+          hipsBone: rigBones.hips,
+          restHipsX: rigBones.hips.position.x,
+          restHipsZ: rigBones.hips.position.z
+        };
+      }
       const rotB = (b, ax, rad) => b && b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, rad));
       const axX = new THREE.Vector3(1, 0, 0);
       const axY = new THREE.Vector3(0, 1, 0);
       const axZ = new THREE.Vector3(0, 0, 1);
-      rotB(rArm, axZ, 0.48);
-      rotB(rArm, axX, 1.05);
-      rotB(rFore, axX, 1.22);
-      rotB(lArm, axZ, 0.46);
-      rotB(lArm, axX, -1.28);
-      rotB(lFore, axX, -0.82);
-      rotB(headB, axY, -0.14);
-      rotB(headB, axX, 0.08);
+      rotB(rigBones.rArm, axZ, 0.48);
+      rotB(rigBones.rArm, axX, 1.05);
+      rotB(rigBones.rFore, axX, 1.22);
+      rotB(rigBones.lArm, axZ, 0.46);
+      rotB(rigBones.lArm, axX, -1.28);
+      rotB(rigBones.lFore, axX, -0.82);
+      rotB(rigBones.head, axY, -0.14);
+      rotB(rigBones.head, axX, 0.08);
       clone.updateMatrixWorld(true);
       clone.traverse((o) => {
         if (o.isSkinnedMesh && o.skeleton) o.skeleton.update();
@@ -639,8 +661,8 @@ export function createPbrPipeline(renderer, scene) {
 
     clone.traverse((o) => {
       if (o.isMesh) {
-        o.castShadow = false;
-        o.receiveShadow = false;
+        o.castShadow = true;
+        o.receiveShadow = true;
         o.frustumCulled = false;
         if (!Array.isArray(o.material) && o.material) {
           o.material = getFactionMaterial(o.material, slot, faction, isAce);
