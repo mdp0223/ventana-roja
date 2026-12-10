@@ -468,6 +468,48 @@ function drawWaterTexture(g, W, H, emerald = false) {
   }
 }
 
+function drawBambooTexture(g, W, H) {
+  const rng = mulberry(1968);
+  g.fillStyle = '#7f844e';
+  g.fillRect(0, 0, W, H);
+  const cols = 16;
+  const cw = W / cols;
+  for (let i = 0; i < cols; i++) {
+    const x = i * cw;
+    g.fillStyle = rng() < 0.5 ? 'rgba(186,194,114,0.18)' : 'rgba(22,30,14,0.16)';
+    g.fillRect(x, 0, cw, H);
+    g.strokeStyle = 'rgba(20,26,12,0.58)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, H);
+    g.stroke();
+    // Bamboo nodes
+    for (let y = 42 + (i % 3) * 18; y < H; y += 92) {
+      g.fillStyle = 'rgba(24,32,14,0.48)';
+      g.fillRect(x, y, cw, 4);
+      g.fillStyle = 'rgba(218,224,148,0.22)';
+      g.fillRect(x, y + 4, cw, 2.5);
+    }
+  }
+}
+
+function drawJungleMudTexture(g, W, H) {
+  const rng = mulberry(1969);
+  g.fillStyle = '#4e4b32';
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 65; i++) {
+    g.fillStyle = rng() < 0.5 ? 'rgba(34,38,20,0.28)' : 'rgba(104,96,58,0.22)';
+    g.beginPath();
+    g.ellipse(rng() * W, rng() * H, 16 + rng() * 44, 10 + rng() * 24, rng() * 0.8, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 120; i++) {
+    g.fillStyle = rng() < 0.5 ? 'rgba(72,102,48,0.34)' : 'rgba(42,68,28,0.32)';
+    g.fillRect(rng() * W, rng() * H, 6 + rng() * 14, 3 + rng() * 6);
+  }
+}
+
 function drawWindowInteriorTexture(g, W, H) {
   // Back wall + perspective ceiling/side walls + subtle room silhouettes (tinted by instanceColor)
   g.fillStyle = '#d8d8d8';
@@ -568,6 +610,8 @@ export function createComicMaterialLibrary(aniso, gradientMap) {
   const cobbleTex = makeCanvasTex(512, 512, aniso, (g, W, H) => drawCobblestoneTexture(g, W, H), 0.35, 0.35);
   const neretvaTex = makeCanvasTex(512, 512, aniso, (g, W, H) => drawWaterTexture(g, W, H, true), 2, 16);
   const harborWaterTex = makeCanvasTex(512, 512, aniso, (g, W, H) => drawWaterTexture(g, W, H, false), 14, 4);
+  const bambooTex = makeCanvasTex(512, 512, aniso, (g, W, H) => drawBambooTexture(g, W, H), 0.4, 0.4);
+  const jungleMudTex = makeCanvasTex(512, 512, aniso, (g, W, H) => drawJungleMudTexture(g, W, H), 0.35, 0.35);
   const windowInteriorTex = makeCanvasTex(256, 256, aniso, (g, W, H) => drawWindowInteriorTexture(g, W, H), 1, 1);
   const curtainTex = makeCanvasTex(128, 256, aniso, (g, W, H) => drawCurtainTexture(g, W, H), 1, 1);
   const hazardTex = makeHazardTex(aniso);
@@ -623,6 +667,9 @@ export function createComicMaterialLibrary(aniso, gradientMap) {
   const roadCrosswalk = makeToonMat({ gradientMap, map: crosswalkTex, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3 });
   const foliage = makeToonMat({ gradientMap, color: 0x477d48 });
   const foliageDark = makeToonMat({ gradientMap, color: 0x2f5a38 });
+  const jungleFoliage = makeToonMat({ gradientMap, color: 0x3b7a38 });
+  const bamboo = makeToonMat({ gradientMap, map: bambooTex, color: 0xffffff });
+  const jungleMud = makeToonMat({ gradientMap, map: jungleMudTex, color: 0xffffff });
   const bark = makeToonMat({ gradientMap, map: logWoodTex, color: 0x6e4d36 });
   const awningRed = makeToonMat({ gradientMap, color: 0xb84135 });
   const awningBlue = makeToonMat({ gradientMap, color: 0x355f8a });
@@ -653,6 +700,15 @@ export function createComicMaterialLibrary(aniso, gradientMap) {
     color: 0xffffff,
     roughness: 0.24,
     metalness: 0.44,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2
+  });
+  const jungleWater = new THREE.MeshStandardMaterial({
+    map: neretvaTex,
+    color: 0x7e7a48,
+    roughness: 0.34,
+    metalness: 0.24,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2
@@ -690,6 +746,9 @@ export function createComicMaterialLibrary(aniso, gradientMap) {
     roadCrosswalk,
     foliage,
     foliageDark,
+    jungleFoliage,
+    bamboo,
+    jungleMud,
     bark,
     awningRed,
     awningBlue,
@@ -699,6 +758,7 @@ export function createComicMaterialLibrary(aniso, gradientMap) {
     searchlight,
     neretvaWater,
     water,
+    jungleWater,
     brass: new THREE.MeshStandardMaterial({ color: 0xe0b65c, roughness: 0.34, metalness: 0.78 }),
     neonCyan: new THREE.MeshBasicMaterial({ color: 0x5df2ff, fog: false }),
     neonMagenta: new THREE.MeshBasicMaterial({ color: 0xff4c91, fog: false }),
@@ -792,8 +852,14 @@ export function paintIllustratedSky(canvas, p, mapId = 'mirador') {
 
   // Distant atmospheric horizon band (y ~ 0.45*H .. 0.52*H) — strictly periodic so u=0..1 has 0 seam
   const horY = H * 0.495;
-  if (theme === 'mostar' || theme === 'arctic' || theme === 'desert') {
-    g.fillStyle = theme === 'mostar' ? 'rgba(92, 108, 122, 0.38)' : theme === 'arctic' ? 'rgba(128, 154, 178, 0.42)' : 'rgba(176, 134, 88, 0.42)';
+  if (theme === 'mostar' || theme === 'arctic' || theme === 'desert' || theme === 'vietnam') {
+    g.fillStyle = theme === 'mostar'
+      ? 'rgba(92, 108, 122, 0.38)'
+      : theme === 'arctic'
+        ? 'rgba(128, 154, 178, 0.42)'
+        : theme === 'vietnam'
+          ? 'rgba(46, 78, 52, 0.48)'
+          : 'rgba(176, 134, 88, 0.42)';
     g.beginPath();
     g.moveTo(0, horY + 12);
     for (let x = 0; x <= W; x += 16) {
@@ -804,7 +870,8 @@ export function paintIllustratedSky(canvas, p, mapId = 'mirador') {
     g.lineTo(W, horY + 18);
     g.closePath();
     g.fill();
-  } else if (theme === 'stalingrad' || mapId === 'mostar') {
+  }
+  if (theme === 'stalingrad' || mapId === 'mostar' || theme === 'vietnam') {
     // Distant war smoke plumes on horizon
     for (let s = 0; s < 5; s++) {
       const sx = (0.14 + s * 0.19) * W;
@@ -899,6 +966,17 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
           g.fillRect(0, y, W, 24);
           g.fillStyle = 'rgba(22,14,8,0.42)';
           g.fillRect(0, y + 21, W, 3);
+        }
+      } else if (theme === 'vietnam') {
+        for (let x = 0; x < W; x += 20) {
+          g.fillStyle = (x / 20) % 2 === 0 ? 'rgba(210,218,152,0.10)' : 'rgba(18,28,12,0.16)';
+          g.fillRect(x, 0, 20, H);
+          g.fillStyle = 'rgba(18,24,10,0.42)';
+          g.fillRect(x + 17, 0, 3, H);
+        }
+        for (let y = 32; y < H; y += 64) {
+          g.fillStyle = 'rgba(22,28,12,0.34)';
+          g.fillRect(0, y, W, 4);
         }
       } else if (archStyle === 'industrial' && i % 2 === 1) {
         for (let x = 0; x < W; x += 16) {
@@ -1394,6 +1472,32 @@ export function buildMissionLandscapeAndStreets(ctx) {
       lampSpots.push({ x: lx + 8, y: gy + 0.12, z: -33.5, yaw: Math.PI });
     }
     buildDistantSkylineRing(310, 26, 65, 145, mats.darkMarble);
+  } else if (preset === 'vietnam_jungle' || preset === 'vietnam_us_base') {
+    // Muddy jungle river crossing the clearing + wooden footbridge + rice paddy dikes + karst hills
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(240, 12.5), mats.jungleWater);
+    river.rotation.x = -Math.PI / 2;
+    river.position.set(0, gy + 0.08, -24.5);
+    cityGroup.add(river);
+    pushExtraBox(mats.jungleMud, 240, 0.24, 5.2, 0, gy + 0.12, -16.8);
+    pushExtraBox(mats.jungleMud, 240, 0.24, 5.2, 0, gy + 0.12, -32.2);
+    // Wooden footbridge over the river
+    pushExtraBox(mats.logWood, 3.2, 0.18, 16.5, 0, gy + 0.65, -24.5);
+    for (const bx of [-1.45, 1.45]) {
+      for (const bz of [-18.5, -24.5, -30.5]) {
+        pushExtraBox(mats.logWood, 0.26, 1.45, 0.26, bx, gy + 0.45, bz);
+      }
+    }
+    // Rice paddy berms flanking the banks
+    for (const [rx, rz] of [[-28, -14], [28, -14], [-34, -36], [34, -36]]) {
+      pushExtraBox(mats.jungleMud, 26, 0.35, 0.9, rx, gy + 0.18, rz);
+    }
+    for (const [px, pz] of [
+      [-15, -18], [16, -18], [-22, -33], [21, -34], [-11, -35], [12, -35], [-32, -22], [32, -23]
+    ]) {
+      palmSpots.push({ x: px, y: gy, z: pz, s: 0.92 + rng() * 0.48 });
+    }
+    buildMountainRing(210, 20, 38, 76, 48, 86, mats.foliageDark, 0.78);
+    buildMountainRing(320, 18, 58, 108, 72, 118, mats.jungleFoliage, 0.68);
   }
 
   // Instantiate stylized deciduous urban trees (2 draw calls total)

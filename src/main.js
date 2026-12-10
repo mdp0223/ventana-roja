@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createPbrPipeline } from './pbr-pipeline.js';
 import { createSplatEnvironment } from './splat-environment.js';
 import { BASE, MAPS, SKIES, getMapDef, createWorld } from './world.js';
-import { EXTRA_WEAPONS, SPECIAL_OPS } from './missions.js';
+import { EXTRA_WEAPONS, SPECIAL_OPS, resolveSpecialOp } from './missions.js';
 import { createQuestMRManager } from './mr-quest.js';
 import { createOpSoundscapeManager, OP_MUSIC_CHORDS } from './op-audio.js';
 
@@ -233,6 +233,7 @@ const questMR = createQuestMRManager(scene, world, targetsGroup);
 let state = 'menu', mode = 'flat';
 let gameMode = store.get('vr.gameMode', 'ops') === 'camp' ? 'camp' : 'ops';
 let opIdx = Math.max(0, Math.min(SPECIAL_OPS.length - 1, store.get('vr.opIdx', 0)));
+let opSides = store.get('vr.opSides', {}) || {};
 let opsStars = store.get('vr.opsStars', {}) || {};
 let unlocked = Math.min(LEVELS.length, Math.max(1, store.get('vr.unlocked', 1)));
 let freeArsenal = store.get('vr.freeArsenal', false);
@@ -281,6 +282,11 @@ const weaponState = {
   mosinAp: false,
   m28Focus: false,
   waThermal: true,
+  m40Focus: false,
+  svdRangefinder: true,
+  kar98Ap: false,
+  psgLaser: true,
+  m76Zeroed: true,
   perfectReloadBonus: false
 };
 let lastSuppressToastT = -10;
@@ -351,6 +357,11 @@ function getWeaponSpecBadge(w = W) {
     case 'mosin': return weaponState.mosinAp ? 'BALA AP ×2' : 'ESTÁNDAR';
     case 'm28': return weaponState.m28Focus ? 'OJO ÁRTICO' : 'SIN REFLEJO';
     case 'wa2000': return weaponState.waThermal ? 'TÉRMICO ON' : 'ÓPTICA LÁSER';
+    case 'm40': return weaponState.m40Focus ? 'PLUMA BLANCA' : 'REDFIELD ×9';
+    case 'svd': return weaponState.svdRangefinder ? 'TELÉMETRO PSO-1' : 'CADENCIA RÁPIDA';
+    case 'kar98k': return weaponState.kar98Ap ? 'BALA SmK AP ×2' : 'ZF39 ESTÁNDAR';
+    case 'psg1': return weaponState.psgLaser ? 'LÁSER CARMESÍ' : 'ÓPTICA NOIR';
+    case 'm76': return weaponState.m76Zeroed ? 'ZRAK CALIBRADA' : 'TIRO DIRECTO';
     default: return '';
   }
 }
@@ -499,12 +510,50 @@ function setPerfVisible(v) {
   drawAlertVR();
 }
 
+function getOpSideIdx(op) {
+  if (!op || !Array.isArray(op.sides) || op.sides.length < 2) return 0;
+  return opSides[op.id] === 1 ? 1 : 0;
+}
+function getResolvedOp(idx = opIdx, sideOverride = null) {
+  const op = SPECIAL_OPS[idx] || SPECIAL_OPS[0];
+  return resolveSpecialOp(op, sideOverride ?? getOpSideIdx(op));
+}
+function setOpSide(opId, sideIdx) {
+  opSides[opId] = sideIdx === 1 ? 1 : 0;
+  store.set('vr.opSides', opSides);
+}
+function toggleCurrentOpSide() {
+  if (gameMode !== 'ops') {
+    toast('Disponible solo en Operaciones Especiales');
+    return;
+  }
+  const baseOp = SPECIAL_OPS[opIdx];
+  const nextSide = getOpSideIdx(baseOp) === 0 ? 1 : 0;
+  setOpSide(baseOp.id, nextSide);
+  prepareCurrentContext();
+  resetPlayerToMapSpawn();
+  vrBadge = activeOp.era.toUpperCase();
+  vrTitle = activeOp.name.toUpperCase();
+  vrLines = [activeOp.sideLabel, activeOp.subtitle];
+  drawAlertVR();
+  drawPanel();
+  toast(`${activeOp.sideIcon} Bando: ${activeOp.sideShort} · ${W.icon} ${W.name}`);
+}
+
 function isWeaponUnlocked(idx) {
   const wp = WEAPONS[idx];
   if (!wp) return false;
   if (freeArsenal) return true;
   if (activeOp && wp.id === activeOp.weaponId) return true;
-  if (wp.unlockOp) return (opsStars[wp.unlockOp] || 0) > 0;
+  if (wp.unlockOp) {
+    if (wp.unlockSide) {
+      const op = SPECIAL_OPS.find((o) => o.id === wp.unlockOp);
+      const sIdx = op?.sides?.findIndex((s) => s.id === wp.unlockSide) ?? -1;
+      const key = sIdx === 1 ? `${wp.unlockOp}:${wp.unlockSide}` : wp.unlockOp;
+      return (opsStars[key] || 0) > 0;
+    }
+    return (opsStars[wp.unlockOp] || 0) > 0;
+  }
   return wp.unlockLv <= unlocked;
 }
 function ensureValidWeapon() {
@@ -636,6 +685,97 @@ function makeReticleTexture(retId) {
     g.beginPath();
     g.arc(128, 128, 4, 0, Math.PI * 2);
     g.fill();
+  } else if (retId === 'm40_redfield') {
+    g.strokeStyle = 'rgba(8,10,8,0.92)';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(16, 128); g.lineTo(240, 128);
+    g.moveTo(128, 16); g.lineTo(128, 240);
+    g.stroke();
+    g.lineWidth = 6.5;
+    g.beginPath();
+    g.moveTo(16, 128); g.lineTo(74, 128);
+    g.moveTo(182, 128); g.lineTo(240, 128);
+    g.moveTo(128, 182); g.lineTo(128, 240);
+    g.stroke();
+    g.strokeStyle = 'rgba(130,220,120,0.75)';
+    g.lineWidth = 1.6;
+    g.strokeRect(108, 102, 40, 14);
+    g.fillStyle = '#a4ff8a';
+    g.beginPath();
+    g.arc(128, 128, 2.8, 0, Math.PI * 2);
+    g.fill();
+  } else if (retId === 'pso1_chevron') {
+    g.strokeStyle = 'rgba(16,18,16,0.92)';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(22, 128); g.lineTo(106, 128);
+    g.moveTo(150, 128); g.lineTo(234, 128);
+    g.stroke();
+    g.strokeStyle = '#ff4b36';
+    g.lineWidth = 3.2;
+    g.beginPath();
+    g.moveTo(116, 138); g.lineTo(128, 126); g.lineTo(140, 138);
+    g.moveTo(120, 152); g.lineTo(128, 142); g.lineTo(136, 152);
+    g.stroke();
+    // Stadiametric rangefinder curve bottom-left
+    g.strokeStyle = 'rgba(20,24,20,0.85)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(46, 204); g.lineTo(104, 204);
+    g.moveTo(46, 204); g.quadraticCurveTo(68, 182, 104, 174);
+    g.stroke();
+  } else if (retId === 'zf39_german') {
+    g.strokeStyle = 'rgba(10,10,12,0.96)';
+    g.lineWidth = 8.5;
+    g.beginPath();
+    g.moveTo(0, 128); g.lineTo(96, 128);
+    g.moveTo(160, 128); g.lineTo(256, 128);
+    g.stroke();
+    g.fillStyle = 'rgba(10,10,12,0.96)';
+    g.beginPath();
+    g.moveTo(122, 256); g.lineTo(122, 138); g.lineTo(128, 126); g.lineTo(134, 138); g.lineTo(134, 256);
+    g.closePath();
+    g.fill();
+  } else if (retId === 'syndicate_red') {
+    g.strokeStyle = 'rgba(255,44,64,0.90)';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(24, 128); g.lineTo(108, 128);
+    g.moveTo(148, 128); g.lineTo(232, 128);
+    g.moveTo(128, 24); g.lineTo(128, 108);
+    g.moveTo(128, 148); g.lineTo(128, 232);
+    g.stroke();
+    g.beginPath();
+    g.arc(128, 128, 22, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = '#ff2c40';
+    g.beginPath();
+    g.arc(128, 128, 3.2, 0, Math.PI * 2);
+    g.fill();
+  } else if (retId === 'zrak_balkans') {
+    g.strokeStyle = 'rgba(12,14,16,0.92)';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(20, 128); g.lineTo(236, 128);
+    g.moveTo(128, 28); g.lineTo(128, 232);
+    g.stroke();
+    g.lineWidth = 5.5;
+    g.beginPath();
+    g.moveTo(20, 128); g.lineTo(70, 128);
+    g.moveTo(186, 128); g.lineTo(236, 128);
+    g.moveTo(128, 186); g.lineTo(128, 232);
+    g.stroke();
+    g.lineWidth = 2;
+    for (const d of [-32, -16, 16, 32]) {
+      g.beginPath();
+      g.moveTo(128 + d, 123); g.lineTo(128 + d, 133);
+      g.stroke();
+    }
+    g.fillStyle = '#f2c15a';
+    g.beginPath();
+    g.arc(128, 128, 2.8, 0, Math.PI * 2);
+    g.fill();
   } else {
     g.strokeStyle = 'rgba(0,0,0,0.92)';
     g.lineWidth = 2;
@@ -733,6 +873,55 @@ function updateFlatScopeSvg(w) {
       <line x1="92" y1="116" x2="108" y2="116" stroke="rgba(0,0,0,.85)" stroke-width="1.2"/>
       <line x1="94" y1="130" x2="106" y2="130" stroke="rgba(0,0,0,.85)" stroke-width="1.2"/>
       <circle cx="100" cy="100" r="2.3" fill="${weaponState.bazookaGuided ? '#ffa82a' : '#e2513d'}"/>`;
+  } else if (r === 'm40_redfield') {
+    const fOn = weaponState.m40Focus;
+    svg.innerHTML = `
+      <line x1="12" y1="100" x2="188" y2="100" stroke="rgba(8,10,8,.9)" stroke-width="1.2"/>
+      <line x1="100" y1="12" x2="100" y2="188" stroke="rgba(8,10,8,.9)" stroke-width="1.2"/>
+      <line x1="12" y1="100" x2="58" y2="100" stroke="#080a08" stroke-width="3.4"/>
+      <line x1="142" y1="100" x2="188" y2="100" stroke="#080a08" stroke-width="3.4"/>
+      <line x1="100" y1="142" x2="100" y2="188" stroke="#080a08" stroke-width="3.4"/>
+      <rect x="84" y="78" width="32" height="10" fill="none" stroke="${fOn ? '#9ef58a' : 'rgba(130,220,120,.65)'}" stroke-width="1.1"/>
+      <text x="100" y="34" text-anchor="middle" fill="${fOn ? '#9ef58a' : '#c6d8be'}" font-size="6.0" font-family="monospace">${fOn ? 'PLUMA BLANCA ON [V]' : 'REDFIELD ×9 [V]'}</text>
+      <circle cx="100" cy="100" r="1.9" fill="#9ef58a"/>`;
+  } else if (r === 'pso1_chevron') {
+    const rfOn = weaponState.svdRangefinder;
+    svg.innerHTML = `
+      <line x1="16" y1="100" x2="82" y2="100" stroke="rgba(16,18,16,.9)" stroke-width="1.4"/>
+      <line x1="118" y1="100" x2="184" y2="100" stroke="rgba(16,18,16,.9)" stroke-width="1.4"/>
+      <polyline points="90,108 100,99 110,108" fill="none" stroke="#ff4b36" stroke-width="2.1"/>
+      <polyline points="93,119 100,111 107,119" fill="none" stroke="#ff4b36" stroke-width="1.6"/>
+      <path d="M 38 158 L 82 158 M 38 158 Q 55 141 82 135" fill="none" stroke="rgba(20,24,20,.85)" stroke-width="1.3"/>
+      <text x="100" y="34" text-anchor="middle" fill="${rfOn ? '#ff9d78' : '#b8c4bc'}" font-size="6.0" font-family="monospace">${rfOn ? 'TELÉMETRO PSO-1 [V]' : 'CADENCIA LIBRE [V]'}</text>`;
+  } else if (r === 'zf39_german') {
+    const apOn = weaponState.kar98Ap;
+    svg.innerHTML = `
+      <line x1="0" y1="100" x2="76" y2="100" stroke="#08080a" stroke-width="4.4"/>
+      <line x1="124" y1="100" x2="200" y2="100" stroke="#08080a" stroke-width="4.4"/>
+      <polygon points="96,200 96,108 100,99 104,108 104,200" fill="#08080a"/>
+      <text x="100" y="34" text-anchor="middle" fill="${apOn ? '#ffd26a' : '#cfd6dc'}" font-size="6.0" font-family="monospace">${apOn ? 'MUNICIÓN SmK AP [V]' : 'ZF39 ESTÁNDAR [V]'}</text>`;
+  } else if (r === 'syndicate_red') {
+    const lOn = weaponState.psgLaser;
+    svg.innerHTML = `
+      <circle cx="100" cy="100" r="18" fill="none" stroke="${lOn ? '#ff2c40' : '#d9b36a'}" stroke-width="1.4"/>
+      <line x1="18" y1="100" x2="80" y2="100" stroke="${lOn ? '#ff2c40' : '#d9b36a'}" stroke-width="1.3"/>
+      <line x1="120" y1="100" x2="182" y2="100" stroke="${lOn ? '#ff2c40' : '#d9b36a'}" stroke-width="1.3"/>
+      <line x1="100" y1="22" x2="100" y2="80" stroke="${lOn ? '#ff2c40' : '#d9b36a'}" stroke-width="1.3"/>
+      <line x1="100" y1="120" x2="100" y2="182" stroke="${lOn ? '#ff2c40' : '#d9b36a'}" stroke-width="1.3"/>
+      <text x="100" y="34" text-anchor="middle" fill="${lOn ? '#ff6a78' : '#d9b36a'}" font-size="6.0" font-family="monospace">${lOn ? 'LÁSER CARMESÍ ON [V]' : 'ÓPTICA PSG-1 [V]'}</text>
+      <circle cx="100" cy="100" r="1.9" fill="${lOn ? '#ff2c40' : '#d9b36a'}"/>`;
+  } else if (r === 'zrak_balkans') {
+    const zOn = weaponState.m76Zeroed;
+    svg.innerHTML = `
+      <line x1="16" y1="100" x2="184" y2="100" stroke="rgba(12,14,16,.9)" stroke-width="1.2"/>
+      <line x1="100" y1="22" x2="100" y2="184" stroke="rgba(12,14,16,.9)" stroke-width="1.2"/>
+      <line x1="16" y1="100" x2="54" y2="100" stroke="#0c0e10" stroke-width="3.0"/>
+      <line x1="146" y1="100" x2="184" y2="100" stroke="#0c0e10" stroke-width="3.0"/>
+      <line x1="100" y1="146" x2="100" y2="184" stroke="#0c0e10" stroke-width="3.0"/>
+      <line x1="88" y1="96" x2="88" y2="104" stroke="#0c0e10" stroke-width="1.2"/>
+      <line x1="112" y1="96" x2="112" y2="104" stroke="#0c0e10" stroke-width="1.2"/>
+      <text x="100" y="34" text-anchor="middle" fill="${zOn ? '#f2c15a' : '#cfd6dc'}" font-size="6.0" font-family="monospace">${zOn ? 'ZRAK VIENTO COMP. [V]' : 'TIRO DIRECTO [V]'}</text>
+      <circle cx="100" cy="100" r="1.8" fill="#f2c15a"/>`;
   } else {
     svg.innerHTML = `
       <line x1="0" y1="100" x2="200" y2="100" stroke="rgba(0,0,0,.88)" stroke-width="0.9"/>
@@ -937,6 +1126,7 @@ function updateWeaponLaser() {
   let activeColor = 0;
   if (state === 'playing') {
     if (W.id === 'sniper' && weaponState.sniperLaser) activeColor = 0xff2b2b;
+    else if (W.id === 'psg1' && weaponState.psgLaser) activeColor = 0xff1e2d;
     else if (W.id === 'carbine' && weaponState.carbineMode !== 'auto') activeColor = 0x38ff7a;
     else if (W.id === 'bazooka' && weaponState.bazookaGuided) activeColor = 0xffa82a;
     else if (W.id === 'wa2000' && !weaponState.waThermal) activeColor = 0x44f2b0;
@@ -2029,7 +2219,8 @@ function spawn(type, prePickedSlot = null, persistent = false, role = 'sniper', 
   const parts = world.buildCharacterInto(pl.root, type, world.charAssets, glowTex, mode === 'mr', activeFaction, pbr, {
     isStreet: pl.isStreet,
     role: effRole,
-    hasPrebuiltWindow: !!pl.windowSlot
+    hasPrebuiltWindow: !!pl.windowSlot,
+    stealthGlint: type === 'ace' && !!activeOp?.ace?.stealthGlint
   });
   const stanceMode = persistent && type === 'enemy' ? (spawnOpts.stanceMode || 'popout') : 'popout';
   let hideX = parts.fig.position.x;
@@ -2282,17 +2473,18 @@ function updateTargets(dt) {
       const aimPitch = THREE.MathUtils.clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.55);
       if (t.gun) t.gun.rotation.set(aimPitch, -0.14, 0);
 
-      if (W.id === 'sniper' && weaponState.sniperLaser && weaponLaserDot.visible && t.type === 'enemy') {
+      if (((W.id === 'sniper' && weaponState.sniperLaser) || (W.id === 'psg1' && weaponState.psgLaser)) && weaponLaserDot.visible && t.type === 'enemy') {
         if (weaponLaserDot.position.distanceTo(targetPos(t)) < 1.5) {
           t.t += dt * 0.15;
         }
       }
 
       const isShadowAmbush = t.stanceMode === 'shadow_ambush';
-      const showGlint = !isShadowAmbush || t.t >= t.dur * 0.35;
+      const isStealthAce = t.type === 'ace' && !!activeOp?.ace?.stealthGlint;
+      const showGlint = isStealthAce ? (t.t >= t.dur * 0.55) : (!isShadowAmbush || t.t >= t.dur * 0.35);
       t.glint.visible = showGlint;
       if (showGlint) {
-        const glintMul = isShadowAmbush ? 0.68 : 1.0;
+        const glintMul = isStealthAce ? 0.45 : isShadowAmbush ? 0.68 : 1.0;
         t.glint.material.opacity = glintMul * Math.min(1, t.t / 0.32) * (0.68 + 0.32 * Math.sin(t.t * (t.role === 'spotter' ? 10 : 16)));
         const gSc = ((t.role === 'suppressor' ? 2.45 : 2.2) + 0.9 * (0.5 + 0.5 * Math.sin(t.t * 14))) * glintMul;
         t.glint.scale.set(gSc, gSc, 1);
@@ -2729,6 +2921,7 @@ function swapWithArmorySlot(slotIdx = -1) {
   fireCd = 0.2;
   weaponState.carbineBurstLeft = 0;
   weaponState.m28Focus = false;
+  weaponState.m40Focus = false;
   weaponState.perfectReloadBonus = false;
 
   let grenMsg = '';
@@ -4381,6 +4574,7 @@ function cycleWeapon() {
   fireCd = 0.18;
   weaponState.carbineBurstLeft = 0;
   weaponState.m28Focus = false;
+  weaponState.m40Focus = false;
   weaponState.perfectReloadBonus = false;
   applyWeaponVisuals();
   sfx.cock(null);
@@ -4394,7 +4588,10 @@ function cycleMapOrOp() {
     opIdx = (opIdx + 1) % SPECIAL_OPS.length;
     store.set('vr.opIdx', opIdx);
     prepareCurrentContext();
-    toast(`${SPECIAL_OPS[opIdx].icon} ${SPECIAL_OPS[opIdx].name}`);
+    vrBadge = activeOp.era.toUpperCase();
+    vrTitle = activeOp.name.toUpperCase();
+    vrLines = [activeOp.sideLabel, activeOp.subtitle];
+    toast(`${activeOp.icon} ${activeOp.name} (${activeOp.sideShort})`);
   } else {
     mapIdx = (mapIdx + 1) % MAPS.length;
     store.set('vr.map', MAPS[mapIdx].id);
@@ -4505,6 +4702,9 @@ function initAudio() {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     opAudio.attach(actx, master);
+    opAudio.setSubtitleCallback((who, txt, durMs) => {
+      if (state === 'playing') showRadioLine(who, txt, durMs);
+    });
     music.start();
   }
   if (actx.state === 'suspended') {
@@ -5038,6 +5238,35 @@ function triggerWeaponSpecial() {
       sfx.selectorClick();
       toast(weaponState.waThermal ? '🟢 Visor TÉRMICO esmeralda ON' : '🟢 Visor clásico + Láser táctico');
       break;
+    case 'm40':
+      if (!weaponState.m40Focus && breathStamina < 0.8) {
+        toast('😮‍💨 Sin aliento para Pulso Pluma Blanca');
+        return;
+      }
+      weaponState.m40Focus = !weaponState.m40Focus;
+      sfx.selectorClick();
+      toast(weaponState.m40Focus ? '🦅 Pulso Pluma Blanca ACTIVADO (foco estable)' : '🦅 Pulso Pluma Blanca desactivado');
+      break;
+    case 'svd':
+      weaponState.svdRangefinder = !weaponState.svdRangefinder;
+      sfx.selectorClick();
+      toast(weaponState.svdRangefinder ? '🌴 Telémetro PSO-1 ON (-35% retroceso)' : '🌴 Telémetro PSO-1 OFF');
+      break;
+    case 'kar98k':
+      weaponState.kar98Ap = !weaponState.kar98Ap;
+      sfx.selectorClick();
+      toast(weaponState.kar98Ap ? '✠ Kar98k: Munición SmK PERFORANTE (×2 al As)' : '✠ Kar98k: Munición estándar');
+      break;
+    case 'psg1':
+      weaponState.psgLaser = !weaponState.psgLaser;
+      sfx.selectorClick();
+      toast(weaponState.psgLaser ? '🔴 Láser Carmesí ACTIVADO (-70% deriva)' : '⚫ Láser Carmesí APAGADO');
+      break;
+    case 'm76':
+      weaponState.m76Zeroed = !weaponState.m76Zeroed;
+      sfx.selectorClick();
+      toast(weaponState.m76Zeroed ? '⛰️ Calibración ZRAK ON (-65% deriva viento)' : '⛰️ Calibración ZRAK OFF');
+      break;
   }
   updateFlatScopeSvg(W);
   syncWeaponAttachments();
@@ -5079,7 +5308,7 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
 
   const isLmg = W.id === 'lmg';
   const isCarbine = W.id === 'carbine';
-  const isMosinAp = W.id === 'mosin' && weaponState.mosinAp;
+  const isMosinAp = (W.id === 'mosin' && weaponState.mosinAp) || (W.id === 'kar98k' && weaponState.kar98Ap);
 
   let effInterval = W.fireInterval;
   if (isLmg && weaponState.lmgTurbo) effInterval = 0.068;
@@ -5104,16 +5333,19 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
   }
 
   sfx.shot(W);
-  if (W.id === 'sniper') {
+  if (W.id === 'sniper' || W.id === 'm40' || W.id === 'kar98k') {
+    const cockWid = W.id;
     setTimeout(() => {
-      if (state === 'playing' && W.id === 'sniper' && !reloading) sfx.cock(null);
+      if (state === 'playing' && W.id === cockWid && !reloading) sfx.cock(null);
     }, 260);
   }
-  hapticDual(W.rocket ? 1.0 : W.id === 'sniper' || W.id === 'mosin' ? 0.95 : 0.45, W.rocket ? 0.8 : 0.42, W.rocket ? 110 : 55);
+  const isBolt = W.id === 'sniper' || W.id === 'mosin' || W.id === 'm40' || W.id === 'kar98k';
+  hapticDual(W.rocket ? 1.0 : isBolt ? 0.95 : 0.45, W.rocket ? 0.8 : 0.42, W.rocket ? 110 : 55);
 
   let recoilMul = 1.0;
   if (isLmg && weaponState.lmgBipod) recoilMul = 0.40;
   else if (isCarbine && weaponState.carbineMode === 'burst3') recoilMul = 0.58;
+  else if (W.id === 'svd' && weaponState.svdRangefinder) recoilMul = 0.65;
   else if (isMosinAp) recoilMul = 1.25;
   if (vrTwoHandBrace) recoilMul *= 0.55;
   recoil = (W.rocket ? 1.25 : W.id === 'lmg' ? 0.45 : 0.95) * recoilMul;
@@ -5134,7 +5366,7 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
   if (isCarbine && weaponState.carbineMode === 'semi') baseSpread = 0.0002;
   else if (isCarbine && weaponState.carbineMode === 'burst3') baseSpread *= 0.55;
   else if (isLmg && weaponState.lmgBipod) baseSpread *= 0.40;
-  const moveFactor = playerMoveSpeed * (W.id === 'sniper' || W.id === 'mosin' ? 0.0042 : W.id === 'lmg' ? 0.0048 : 0.0018);
+  const moveFactor = playerMoveSpeed * (isBolt ? 0.0042 : W.id === 'lmg' ? 0.0048 : 0.0018);
   const hipMul = scoped || scopeRenderedActive ? 0.45 : 1.15;
   const effSpread = (baseSpread + aimBloom * recoilMul) * hipMul + moveFactor;
   if (effSpread > 0) {
@@ -5144,12 +5376,13 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
     shotDir.normalize();
   }
   aimBloom = Math.min(W.maxBloom ?? 0.015, aimBloom + (W.bloomPerShot ?? 0.003) * recoilMul);
-  const stabilized = (breathHeld && !breathExhausted) || vrTwoHandBrace || (W.id === 'm28' && weaponState.m28Focus);
-  const sniperLaserAid = W.id === 'sniper' && weaponState.sniperLaser;
+  const stabilized = (breathHeld && !breathExhausted) || vrTwoHandBrace || (W.id === 'm28' && weaponState.m28Focus) || (W.id === 'm40' && weaponState.m40Focus);
+  const sniperLaserAid = (W.id === 'sniper' && weaponState.sniperLaser) || (W.id === 'psg1' && weaponState.psgLaser);
+  const windAidMul = W.id === 'm76' && weaponState.m76Zeroed ? 0.35 : (sniperLaserAid ? 0.30 : 1.0);
   if (!W.rocket && !stabilized && currentRangeM > 75) {
     const tFl = ((currentRangeM - 70) / 360) * (sniperLaserAid ? 0.30 : 1.0);
     shotDir.y -= 0.0020 * tFl;
-    shotDir.x += (currentWindMps * 0.00042) * tFl;
+    shotDir.x += (currentWindMps * 0.00042) * ((currentRangeM - 70) / 360) * windAidMul;
     shotDir.normalize();
   }
 
@@ -5343,7 +5576,7 @@ function updateBossUI() {
 
 function damageAce(t, head, distM = 0) {
   if (!aceState || aceState.defeated) return;
-  const apBonus = W.id === 'mosin' && weaponState.mosinAp;
+  const apBonus = (W.id === 'mosin' && weaponState.mosinAp) || (W.id === 'kar98k' && weaponState.kar98Ap);
   const dmg = head || apBonus ? 2 : 1;
   aceState.hp = Math.max(0, aceState.hp - dmg);
   sfx.hit(head);
@@ -5394,7 +5627,7 @@ function calcShotDamage(w, head, distM = 0) {
     dmg *= falloff;
   }
   if (head && w.id === 'carbine' && weaponState.carbineMode === 'semi') dmg *= 1.2;
-  if (w.id === 'mosin' && weaponState.mosinAp) dmg *= 1.35;
+  if ((w.id === 'mosin' && weaponState.mosinAp) || (w.id === 'kar98k' && weaponState.kar98Ap)) dmg *= 1.35;
   return dmg;
 }
 
@@ -5557,16 +5790,19 @@ function playerHit(customMsg) {
 
 /* ---------------- Radio Cinematográfica & Arco de Amenaza ---------------- */
 let radioTimer = null;
-function radioSay(key) {
-  if (!activeOp || !activeOp.radio || !activeOp.radio[key]) return;
-  const [who, txt] = activeOp.radio[key];
+function showRadioLine(who, txt, durMs = 5200) {
   $('radioWho').textContent = `📻 ${who}`;
   $('radioTxt').textContent = txt;
   $('radio').classList.add('on');
   clearTimeout(radioTimer);
   radioTimer = setTimeout(() => {
     $('radio').classList.remove('on');
-  }, 5200);
+  }, Math.max(3200, durMs || 5200));
+}
+function radioSay(key) {
+  if (!activeOp || !activeOp.radio || !activeOp.radio[key]) return;
+  const [who, txt] = activeOp.radio[key];
+  showRadioLine(who, txt, 5200);
 }
 
 function updateThreatArc() {
@@ -6147,22 +6383,22 @@ function prepareScene(mapId, skyKey, seedNum, faction) {
     builtTime = skyKey;
   }
   world.setSplatActive(splatEnv.isActive());
-  const soundProfile = activeOp?.id || (mapId === 'mostar' ? 'mostar' : 'urban');
+  const soundProfile = activeOp?.soundProfile || activeOp?.id || (mapId === 'mostar' || mapId === 'mostar_alt' ? 'mostar' : 'urban');
   opAudio.setProfile(soundProfile, world.state);
-  music.theme = activeOp?.id || (mapId === 'mostar' ? 'mostar' : 'default');
+  music.theme = OP_MUSIC_CHORDS[soundProfile] ? soundProfile : (activeOp?.id || (mapId === 'mostar' || mapId === 'mostar_alt' ? 'mostar' : 'default'));
   rebuildRay();
 }
 
 function prepareCurrentContext() {
   if (gameMode === 'ops') {
-    const op = SPECIAL_OPS[opIdx];
+    const op = getResolvedOp();
     activeOp = op;
     L = {
       name: op.name, time: op.sky, kills: op.kills, conc: op.conc,
       aimT: op.aimT, idleT: op.idleT, civEvery: op.civEvery,
       civMax: op.civMax, maxDist: op.maxDist, hitChance: op.hitChance
     };
-    prepareScene(op.mapId, op.sky, 100 + opIdx, op.faction);
+    prepareScene(op.mapId, op.sky, 100 + opIdx * 10 + op.sideIdx, op.faction);
     const sigIdx = WEAPONS.findIndex((w) => w.id === op.weaponId);
     if (sigIdx >= 0) {
       weaponIdx = sigIdx;
@@ -6219,6 +6455,7 @@ function computeMissionWind() {
     if (id === 'desierto') return 3.4;
     if (id === 'noir') return 2.1;
     if (id === 'mostar') return 1.8;
+    if (id === 'vietnam') return 1.4;
     return -1.6;
   }
   if (levelIdx === 0) return 0;
@@ -6247,7 +6484,7 @@ function startPlay() {
 
   if (mode === 'mr') {
     if (gameMode === 'ops') {
-      const op = SPECIAL_OPS[opIdx];
+      const op = getResolvedOp();
       activeOp = op;
       activeFaction = op.faction;
       L = { name: op.name, time: op.sky, kills: op.kills, conc: op.conc, aimT: op.aimT, idleT: op.idleT, civEvery: op.civEvery, civMax: op.civMax, maxDist: op.maxDist, hitChance: op.hitChance };
@@ -6256,6 +6493,8 @@ function startPlay() {
         weaponIdx = sigIdx;
         W = WEAPONS[sigIdx];
       }
+      opAudio.setProfile(op.soundProfile || op.id, world.state);
+      music.theme = OP_MUSIC_CHORDS[op.soundProfile] ? op.soundProfile : op.id;
     } else {
       activeOp = null;
       activeFaction = 'modern';
@@ -6436,7 +6675,7 @@ function evaluateRoundMedals() {
     { id: 'decoy_master', icon: '🪖', name: 'Señuelo táctico', hint: 'Atraer fuego con casco', earned: roundDecoyBaited > 0 },
     { id: 'fast_round', icon: '⚡', name: 'Ronda rápida', hint: `< ${parTime}s (${Math.round(roundTime)}s)`, earned: roundTime <= parTime }
   ];
-  const key = gameMode === 'ops' && activeOp ? `ops:${activeOp.id}` : `camp:${levelIdx}`;
+  const key = gameMode === 'ops' && activeOp ? (activeOp.medalsKey || `ops:${activeOp.id}`) : `camp:${levelIdx}`;
   const prev = Array.isArray(earnedMedals[key]) ? earnedMedals[key] : [];
   const merged = new Set(prev);
   for (const m of list) if (m.earned) merged.add(m.id);
@@ -6477,40 +6716,55 @@ function levelComplete() {
 
   if (gameMode === 'ops' && activeOp) {
     const stars = lives === 3 && civMistakes === 0 ? 3 : lives >= 2 ? 2 : 1;
-    const prevStars = opsStars[activeOp.id] || 0;
+    const sKey = activeOp.starsKey || activeOp.id;
+    const prevStars = opsStars[sKey] || 0;
     if (stars > prevStars) {
-      opsStars[activeOp.id] = stars;
+      opsStars[sKey] = stars;
       store.set('vr.opsStars', opsStars);
     }
-    const newlyUnlocked = WEAPONS.find((w) => w.unlockOp === activeOp.id && prevStars === 0);
+    const newlyUnlocked = WEAPONS.find((w) => w.unlockOp === activeOp.id && (!w.unlockSide || w.unlockSide === activeOp.sideId) && prevStars === 0);
     const unlockHtml = newlyUnlocked ? `<div class="unlock-banner">🎁 <b>¡Arma histórica desbloqueada para Campaña!</b> ${newlyUnlocked.icon} <b>${newlyUnlocked.name}</b></div>` : '';
     const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     const nextOp = SPECIAL_OPS[(opIdx + 1) % SPECIAL_OPS.length];
     const hasNext = opIdx < SPECIAL_OPS.length - 1;
+    const baseOp = SPECIAL_OPS[opIdx];
+    const otherSideIdx = activeOp.sideIdx === 0 ? 1 : 0;
+    const otherSide = baseOp?.sides?.[otherSideIdx];
     radioSay('win');
 
+    const cardBtns = [
+      {
+        label: hasNext ? `Siguiente: ${nextOp.name}` : 'Rejugar Operación',
+        primary: true,
+        fn: () => {
+          if (hasNext) {
+            opIdx++;
+            store.set('vr.opIdx', opIdx);
+          }
+          startPlay();
+        }
+      }
+    ];
+    if (otherSide) {
+      cardBtns.push({
+        label: `⇄ Jugar bando: ${otherSide.shortLabel || otherSide.label}`,
+        fn: () => {
+          setOpSide(activeOp.id, otherSideIdx);
+          startPlay();
+        }
+      });
+    }
+    cardBtns.push({ label: 'Menú principal', fn: showMenu });
+
     showCard(
-      `<p class="eyebrow">Operación Especial Superada · ${activeOp.era}</p>
+      `<p class="eyebrow">Operación Especial Superada · ${activeOp.era} · ${activeOp.sideIcon} ${activeOp.sideLabel}</p>
        <h2 class="card-h">${activeOp.name}</h2>${unlockHtml}${medalsHtml}
        <div class="stats"><div><b>${starStr}</b><small>Calificación</small></div><div><b>${score}</b><small>Puntos</small></div><div><b>${lives}/${maxLives}</b><small>Vidas</small></div></div>
        <p class="lead dim">${activeOp.radio.win[1]}</p>`,
-      [
-        {
-          label: hasNext ? `Siguiente: ${nextOp.name}` : 'Rejugar Operación',
-          primary: true,
-          fn: () => {
-            if (hasNext) {
-              opIdx++;
-              store.set('vr.opIdx', opIdx);
-            }
-            startPlay();
-          }
-        },
-        { label: 'Menú principal', fn: showMenu }
-      ],
+      cardBtns,
       'OPERACIÓN COMPLETADA',
-      `${activeOp.name.toUpperCase()} · ${starStr}`,
-      [`Puntos ${score} · Vidas ${lives}/${maxLives}`, vrMedalLine, newlyUnlocked ? `DESBLOQUEADO: ${newlyUnlocked.name}` : `Próxima: ${nextOp.name}`],
+      `${activeOp.name.toUpperCase()} (${activeOp.sideShort.toUpperCase()}) · ${starStr}`,
+      [`Puntos ${score} · Vidas ${lives}/${maxLives}`, vrMedalLine, newlyUnlocked ? `DESBLOQUEADO: ${newlyUnlocked.name}` : (otherSide ? `Probá bando: ${otherSide.shortLabel}` : `Próxima: ${nextOp.name}`)],
       newlyUnlocked ? `ARMA DESBLOQUEADA: ${newlyUnlocked.name.toUpperCase()}` : '',
       hasNext ? 'siguiente operación' : 'rejugar',
       () => {
@@ -6655,27 +6909,63 @@ function showMenu() {
   if (gameMode === 'ops') {
     const opsBox = $('ops');
     opsBox.innerHTML = '';
-    SPECIAL_OPS.forEach((op, i) => {
-      const st = opsStars[op.id] || 0;
+    SPECIAL_OPS.forEach((baseOp, i) => {
+      const selSideIdx = getOpSideIdx(baseOp);
+      const op = resolveSpecialOp(baseOp, selSideIdx);
+      const st = opsStars[op.starsKey] || 0;
       const starBadge = st > 0 ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'SIN JUGAR';
-      const opMedals = formatStoredMedals(`ops:${op.id}`);
+      const opMedals = formatStoredMedals(op.medalsKey);
       const sig = WEAPONS.find((w) => w.id === op.weaponId);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'op-card';
-      b.setAttribute('aria-pressed', String(i === opIdx));
-      b.innerHTML = `
-        <div class="op-top"><span class="op-era">${op.icon} ${op.era}</span><span class="op-stars">${starBadge}</span></div>
+
+      const card = document.createElement('div');
+      card.className = 'op-card';
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.setAttribute('aria-pressed', String(i === opIdx));
+      card.innerHTML = `
+        <div class="op-top"><span class="op-era">${op.icon} ${op.era} · ${op.sideIcon} ${op.sideShort}</span><span class="op-stars">${starBadge}</span></div>
         <div class="op-title">${op.name}</div>
         <div class="op-sub">${op.subtitle}</div>
         <div class="op-desc">${op.desc}</div>
         <div class="op-meta"><span class="tag">${sig ? `${sig.icon} ${sig.name}` : ''}</span>${op.ace ? `<span class="tag warn">Duelo: ${op.ace.name}</span>` : ''}${opMedals ? `<span class="tag">${opMedals}</span>` : ''}</div>`;
-      b.addEventListener('click', () => {
+
+      if (Array.isArray(baseOp.sides) && baseOp.sides.length >= 2) {
+        const sw = document.createElement('div');
+        sw.className = 'side-switch';
+        baseOp.sides.forEach((sDef, sIdx) => {
+          const sKey = sIdx === 0 ? baseOp.id : `${baseOp.id}:${sDef.id}`;
+          const sStars = opsStars[sKey] || 0;
+          const sStr = sStars > 0 ? '★'.repeat(sStars) + '☆'.repeat(3 - sStars) : '☆☆☆';
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'side-btn';
+          sb.setAttribute('aria-pressed', String(sIdx === selSideIdx));
+          sb.innerHTML = `<span>${sDef.icon || ''} ${sDef.shortLabel || sDef.label}</span><span class="side-stars">${sStr}</span>`;
+          sb.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            opIdx = i;
+            store.set('vr.opIdx', i);
+            setOpSide(baseOp.id, sIdx);
+            showMenu();
+          });
+          sw.appendChild(sb);
+        });
+        card.appendChild(sw);
+      }
+
+      const selectCard = () => {
         opIdx = i;
         store.set('vr.opIdx', i);
         showMenu();
+      };
+      card.addEventListener('click', selectCard);
+      card.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          selectCard();
+        }
       });
-      opsBox.appendChild(b);
+      opsBox.appendChild(card);
     });
   } else {
     const mapsBox = $('maps');
@@ -6747,9 +7037,9 @@ function showMenu() {
 
   prepareCurrentContext();
   syncManualReloadUI();
-  vrBadge = gameMode === 'ops' ? SPECIAL_OPS[opIdx].era.toUpperCase() : 'CAMPAÑA URBANA';
-  vrTitle = gameMode === 'ops' ? SPECIAL_OPS[opIdx].name.toUpperCase() : 'VENTANA ROJA';
-  vrLines = gameMode === 'ops' ? [SPECIAL_OPS[opIdx].subtitle] : [`Nivel ${sel + 1}: ${LEVELS[sel].name}`];
+  vrBadge = gameMode === 'ops' ? `${activeOp.era.toUpperCase()} · ${activeOp.sideShort.toUpperCase()}` : 'CAMPAÑA URBANA';
+  vrTitle = gameMode === 'ops' ? activeOp.name.toUpperCase() : 'VENTANA ROJA';
+  vrLines = gameMode === 'ops' ? [activeOp.sideLabel, activeOp.subtitle] : [`Nivel ${sel + 1}: ${LEVELS[sel].name}`];
   vrUnlockMsg = '';
   vrPrompt = 'empezar';
   vrIsFail = false;
@@ -6855,7 +7145,7 @@ function drawPanel() {
   if (state === 'playing') {
     g.fillStyle = '#d9b36a';
     g.font = `600 24px ${mono}`;
-    g.fillText(activeOp ? activeOp.name.toUpperCase() : `NV ${levelIdx + 1} · ${MAPS[mapIdx].name.toUpperCase()}`, 32, 50);
+    g.fillText(activeOp ? `${activeOp.name.toUpperCase()} · ${activeOp.sideShort.toUpperCase()}` : `NV ${levelIdx + 1} · ${MAPS[mapIdx].name.toUpperCase()}`, 32, 50);
     g.fillStyle = '#5dd39e';
     g.font = `600 18px ${mono}`;
     g.textAlign = 'right';
@@ -6912,10 +7202,11 @@ const VR_BTNS = [
   { id: 'reload', label: '🔄 REC.', x: 292, y: 536, w: 212, h: 64 },
   { id: 'hud', label: '👁️ HUD', x: 520, y: 536, w: 212, h: 64 },
   { id: 'turn', label: '🔄 GIRO', x: 748, y: 536, w: 212, h: 64 },
-  { id: 'weapon', label: '🔫 ARMA', x: 64, y: 614, w: 212, h: 64 },
-  { id: 'map', label: '🗺 MAPA', x: 292, y: 614, w: 212, h: 64 },
-  { id: 'perf', label: '📊 FPS', x: 520, y: 614, w: 212, h: 64 },
-  { id: 'exit', label: '🚪 SALIR', x: 748, y: 614, w: 212, h: 64 }
+  { id: 'weapon', label: '🔫 ARMA', x: 64, y: 614, w: 168, h: 64 },
+  { id: 'map', label: '🗺 MAPA', x: 246, y: 614, w: 168, h: 64 },
+  { id: 'side', label: '⇄ BANDO', x: 428, y: 614, w: 168, h: 64 },
+  { id: 'perf', label: '📊 FPS', x: 610, y: 614, w: 168, h: 64 },
+  { id: 'exit', label: '🚪 SALIR', x: 792, y: 614, w: 168, h: 64 }
 ];
 
 function invokeVrButton(id) {
@@ -6934,6 +7225,8 @@ function invokeVrButton(id) {
   } else if (id === 'map') {
     if (mode === 'mr') startScan(false);
     else cycleMapOrOp();
+  } else if (id === 'side') {
+    toggleCurrentOpSide();
   } else if (id === 'weapon') {
     cycleWeapon();
     drawAlertVR();
@@ -7019,7 +7312,7 @@ function drawAlertVR() {
     g.textAlign = 'center';
     g.fillStyle = '#d9b36a';
     g.font = `600 21px ${mono}`;
-    const mapInfo = mode === 'mr' ? 'BALCÓN REAL (MR)' : gameMode === 'ops' ? `OP: ${SPECIAL_OPS[opIdx].name.toUpperCase()}` : `MAPA: ${MAPS[mapIdx].name.toUpperCase()}`;
+    const mapInfo = mode === 'mr' ? 'BALCÓN REAL (MR)' : gameMode === 'ops' ? `OP: ${SPECIAL_OPS[opIdx].name.toUpperCase()} (${(activeOp || getResolvedOp()).sideShort.toUpperCase()})` : `MAPA: ${MAPS[mapIdx].name.toUpperCase()}`;
     g.fillText(`ARMA: ${W.name.toUpperCase()}  ·  ${mapInfo}  ·  HUD: ${hudVisible ? 'VISIBLE' : 'OCULTO'}`, Wd / 2, 508);
   } else {
     g.textAlign = 'center';
@@ -7051,7 +7344,7 @@ function drawAlertVR() {
 
     g.fillStyle = '#d9b36a';
     g.font = `600 22px ${mono}`;
-    const mapInfo = mode === 'mr' ? 'BALCÓN REAL (MR)' : gameMode === 'ops' ? `OP: ${SPECIAL_OPS[opIdx].name.toUpperCase()}` : `MAPA: ${MAPS[mapIdx].name.toUpperCase()}`;
+    const mapInfo = mode === 'mr' ? 'BALCÓN REAL (MR)' : gameMode === 'ops' ? `OP: ${SPECIAL_OPS[opIdx].name.toUpperCase()} (${(activeOp || getResolvedOp()).sideShort.toUpperCase()})` : `MAPA: ${MAPS[mapIdx].name.toUpperCase()}`;
     g.fillText(`ARMA: ${W.name.toUpperCase()}  ·  ${mapInfo}  ·  ESP: ${world.state.mirrorMode.toUpperCase()}`, Wd / 2, 492);
   }
 
@@ -7077,8 +7370,10 @@ function drawAlertVR() {
           : btn.id === 'perf'
             ? `📊 FPS: ${perfVisible ? 'ON' : 'OFF'}`
             : btn.id === 'weapon'
-              ? `🔫 ${W.name.slice(0, 10).toUpperCase()}`
-              : btn.label;
+              ? `🔫 ${W.name.slice(0, 9).toUpperCase()}`
+              : btn.id === 'side'
+                ? (gameMode === 'ops' ? `⇄ ${(activeOp || getResolvedOp()).sideIcon || ''} BANDO` : '⇄ BANDO')
+                : btn.label;
     g.fillText(txt, btn.x + btn.w / 2, btn.y + 40);
   }
   alertTex.needsUpdate = true;
@@ -7812,8 +8107,8 @@ if ($('bSplatClear')) {
 setMusic(musicOn);
 
 function updateFlatCam(dt) {
-  const holding = (breathHeld && !breathExhausted && scoped) || (W.id === 'm28' && weaponState.m28Focus);
-  const arcticZoom = W.id === 'm28' && weaponState.m28Focus ? 1.35 : 1.0;
+  const holding = (breathHeld && !breathExhausted && scoped) || (W.id === 'm28' && weaponState.m28Focus) || (W.id === 'm40' && weaponState.m40Focus);
+  const arcticZoom = W.id === 'm28' && weaponState.m28Focus ? 1.35 : W.id === 'm40' && weaponState.m40Focus ? 1.22 : 1.0;
 
   let mx = (flatKeys.d ? 1 : 0) - (flatKeys.a ? 1 : 0) + touchVec.x;
   let my = (flatKeys.s ? 1 : 0) - (flatKeys.w ? 1 : 0) + touchVec.y;
@@ -8171,9 +8466,10 @@ renderer.setAnimationLoop((now, xrFrame) => {
     const sprintingNow = playerMoveSpeed > 4.1;
     const drainingBreath = (breathHeld && !breathExhausted && (scoped || scopeRenderedActive || !sprintingNow))
       || (W.id === 'm28' && weaponState.m28Focus)
+      || (W.id === 'm40' && weaponState.m40Focus)
       || sprintingNow;
     if (drainingBreath) {
-      const drainRate = W.id === 'm28' && weaponState.m28Focus ? 0.85 : sprintingNow ? 0.55 : 1.0;
+      const drainRate = W.id === 'm28' && weaponState.m28Focus ? 0.85 : W.id === 'm40' && weaponState.m40Focus ? 0.65 : sprintingNow ? 0.55 : 1.0;
       breathStamina = Math.max(0, breathStamina - rawDt * drainRate);
       if (!sprintingNow) {
         heartPulseT -= rawDt;
@@ -8190,6 +8486,9 @@ renderer.setAnimationLoop((now, xrFrame) => {
         if (weaponState.m28Focus) {
           weaponState.m28Focus = false;
           toast('❄️ Ojo Ártico agotado · recuperando aliento');
+        } else if (weaponState.m40Focus) {
+          weaponState.m40Focus = false;
+          toast('🦅 Pulso Pluma Blanca agotado · recuperando aliento');
         } else {
           toast('😮‍💨 Sin aire… recuperando pulso');
         }

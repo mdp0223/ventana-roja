@@ -6,7 +6,10 @@ export const OP_MUSIC_CHORDS = {
   stalingrado: [[52, 55, 59], [48, 52, 55], [50, 53, 57], [47, 51, 54]],
   finlandia: [[57, 62, 64], [55, 60, 62], [53, 57, 60], [52, 57, 59]],
   desierto: [[52, 53, 59], [52, 56, 59], [53, 57, 60], [52, 56, 59]],
-  noir: [[55, 58, 62], [53, 57, 60], [51, 55, 58], [50, 54, 57]]
+  noir: [[55, 58, 62], [53, 57, 60], [51, 55, 58], [50, 54, 57]],
+  vietnam: [[50, 55, 57], [48, 53, 55], [50, 55, 57], [45, 52, 55]],
+  vietnam_us: [[50, 55, 57], [48, 53, 55], [50, 55, 57], [45, 52, 55]],
+  vietnam_vc: [[48, 53, 55], [47, 52, 55], [45, 50, 53], [48, 52, 55]]
 };
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -55,7 +58,39 @@ const BED_PROFILES = {
     modAmp: 380, modSpeed: 0.32,
     firstEvent: [5.0, 8.0], nextEvent: [13.0, 21.0],
     events: ['noir_siren', 'noir_sax', 'noir_siren']
+  },
+  vietnam_us: {
+    lowType: 'lowpass', lowF: 280, lowQ: 0.9, lowG: 0.15,
+    highType: 'bandpass', highF: 2950, highQ: 1.15, highG: 0.088,
+    modAmp: 320, modSpeed: 0.42,
+    firstEvent: [3.2, 5.5], nextEvent: [11.5, 17.5],
+    events: ['hanoi_hannah', 'huey_flyover', 'hanoi_hannah', 'jungle_cicadas', 'jungle_mortar']
+  },
+  vietnam_vc: {
+    lowType: 'lowpass', lowF: 280, lowQ: 0.9, lowG: 0.15,
+    highType: 'bandpass', highF: 2950, highQ: 1.15, highG: 0.088,
+    modAmp: 320, modSpeed: 0.42,
+    firstEvent: [4.0, 6.5], nextEvent: [12.0, 18.0],
+    events: ['us_intercept', 'huey_flyover', 'jungle_cicadas', 'jungle_mortar', 'us_intercept']
   }
+};
+BED_PROFILES.vietnam = BED_PROFILES.vietnam_us;
+
+const VIETNAM_CLIPS = {
+  hanoi_hannah: [
+    { file: './audio/vietnam/hannah_01.wav', who: 'HANOI HANNAH (RADIO HANOI)', es: '«¿Cómo estás, G.I.? Me parece que la mayoría de ustedes están muy mal informados sobre el rumbo de esta guerra.»', dur: 7.5 },
+    { file: './audio/vietnam/hannah_02.wav', who: 'HANOI HANNAH (RADIO HANOI)', es: '«G.I., tu gobierno te mintió. Sabés que no podés ganar esta guerra. Volvé a casa mientras todavía puedas.»', dur: 9.0 },
+    { file: './audio/vietnam/hannah_03.wav', who: 'HANOI HANNAH (RADIO HANOI)', es: '«¿Por qué morir en el barro de una selva extranjera por una causa perdida, G.I.? Tu familia te está esperando.»', dur: 7.5 },
+    { file: './audio/vietnam/hannah_04.wav', who: 'HANOI HANNAH (RADIO HANOI)', es: '«Escuchá la lluvia, G.I. Nuestros francotiradores te ven en esa torre de vigilancia. Soltá tu rifle.»', dur: 8.6 },
+    { file: './audio/vietnam/hannah_05.wav', who: 'HANOI HANNAH (RADIO HANOI)', es: '«Otro muchacho estadounidense perdido en la selva. ¿Quién te va a recordar en tu país, G.I.?»', dur: 6.6 },
+    { file: './audio/vietnam/hannah_06.wav', who: 'HANOI HANNAH (RADIO HANOI)', es: '«Estás completamente solo ahí afuera, G.I. A tus comandantes no les importa si vivís o morís.»', dur: 6.6 }
+  ],
+  us_intercept: [
+    { file: './audio/vietnam/us_radio_01.wav', who: 'INTERCEPTADO USMC', es: '«[INTERCEPTADO USMC] Comando, aquí Torre Dos. ¡Recibimos fuego de francotirador desde la arboleda del río!»', dur: 6.1 },
+    { file: './audio/vietnam/us_radio_02.wav', who: 'INTERCEPTADO USMC', es: '«[INTERCEPTADO USMC] ¡Cuidado, Charlie está en los búnkeres de bambú! ¡Solicito apoyo de Huey, cambio!»', dur: 6.4 },
+    { file: './audio/vietnam/us_radio_03.wav', who: 'INTERCEPTADO USMC', es: '«[INTERCEPTADO USMC] Pluma Blanca está en vigilancia. ¡Agachen las cabezas y barran la ladera!»', dur: 4.5 },
+    { file: './audio/vietnam/us_radio_04.wav', who: 'INTERCEPTADO USMC', es: '«[INTERCEPTADO USMC] ¡Torre Uno fijada! ¿Alguien tiene visual sobre ese francotirador del otro lado del río?»', dur: 5.2 }
+  ]
 };
 
 export function createOpSoundscapeManager() {
@@ -79,6 +114,12 @@ export function createOpSoundscapeManager() {
   let nextEventAt = 999;
   let lastAdhanAt = -30;
   let lastEventName = '';
+  let lastBroadcastAt = -30;
+  let subtitleCb = null;
+  let amCurve = null;
+  const clipBufferCache = new Map();
+  const clipPending = new Map();
+  const clipCursor = { hanoi_hannah: 0, us_intercept: 0 };
 
   const activeEvents = [];
 
@@ -698,6 +739,236 @@ export function createOpSoundscapeManager() {
     registerEvent(0.55, [s, beep], [bp, g, bg]);
   }
 
+  function getAmCurve() {
+    if (amCurve) return amCurve;
+    const n = 256;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.tanh(x * 2.4);
+    }
+    amCurve = curve;
+    return curve;
+  }
+
+  function loadVoiceClip(url) {
+    if (!actx) return Promise.resolve(null);
+    if (clipBufferCache.has(url)) return Promise.resolve(clipBufferCache.get(url));
+    if (clipPending.has(url)) return clipPending.get(url);
+    const p = fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => (ab && actx ? actx.decodeAudioData(ab) : null))
+      .then((buf) => {
+        if (buf) clipBufferCache.set(url, buf);
+        clipPending.delete(url);
+        return buf;
+      })
+      .catch(() => {
+        clipPending.delete(url);
+        return null;
+      });
+    clipPending.set(url, p);
+    return p;
+  }
+
+  function preloadVietnamClips(kind) {
+    const list = VIETNAM_CLIPS[kind];
+    if (!list || !actx) return;
+    for (const c of list) loadVoiceClip(c.file);
+  }
+
+  function playVoiceBroadcast(kind) {
+    const list = VIETNAM_CLIPS[kind];
+    if (!list?.length || !actx) return;
+    const idx = clipCursor[kind] % list.length;
+    clipCursor[kind] = (idx + 1) % list.length;
+    const clip = list[idx];
+    const isHannah = kind === 'hanoi_hannah';
+    lastBroadcastAt = clock;
+
+    loadVoiceClip(clip.file).then((voiceBuf) => {
+      if (!actx || actx.state !== 'running' || !playing) return;
+      if (isHannah && currentProfile !== 'vietnam_us') return;
+      if (!isHannah && currentProfile !== 'vietnam_vc') return;
+
+      const gy = currentGroundY;
+      const now = actx.currentTime;
+      const pos = isHannah
+        ? [(Math.random() < 0.5 ? -18 : 18), gy + 11, -46]
+        : [2.4, 1.1, 1.6];
+      const pan = createSpatialOut(pos, isHannah ? 38 : 8, isHannah ? 0.24 : 0.45);
+      const echo = createCanyonEcho(pan);
+
+      // AM / Field radio bandpass + subtle megaphone saturation
+      const hp = actx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = isHannah ? 380 : 450;
+      const bp = actx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = isHannah ? 1320 : 1550;
+      bp.Q.value = isHannah ? 1.55 : 1.9;
+      const shaper = actx.createWaveShaper();
+      shaper.curve = getAmCurve();
+      shaper.oversample = 'none';
+
+      hp.connect(bp);
+      bp.connect(shaper);
+      shaper.connect(echo.input);
+
+      const dur = voiceBuf ? voiceBuf.duration : clip.dur;
+      const introDelay = 0.34;
+      const sources = [];
+      const nodes = [pan, echo.input, ...echo.nodes, hp, bp, shaper];
+
+      // Radio squelch / propaganda chime intro + tail static
+      const statG = actx.createGain();
+      statG.gain.setValueAtTime(0.0001, now);
+      statG.gain.exponentialRampToValueAtTime(isHannah ? 0.08 : 0.11, now + 0.04);
+      statG.gain.setValueAtTime(isHannah ? 0.032 : 0.045, now + introDelay);
+      statG.gain.setValueAtTime(isHannah ? 0.032 : 0.045, now + introDelay + dur);
+      statG.gain.exponentialRampToValueAtTime(isHannah ? 0.075 : 0.09, now + introDelay + dur + 0.06);
+      statG.gain.exponentialRampToValueAtTime(0.0001, now + introDelay + dur + 0.28);
+      statG.connect(hp);
+      nodes.push(statG);
+
+      const statSrc = actx.createBufferSource();
+      statSrc.buffer = pinkNoiseBuf;
+      statSrc.loop = true;
+      statSrc.connect(statG);
+      statSrc.start(now);
+      statSrc.stop(now + introDelay + dur + 0.32);
+      sources.push(statSrc);
+
+      // Radio chime (2-note propaganda tone for Hanoi Hannah, VHF squelch beep for USMC)
+      const chimeNotes = isHannah ? [[523.25, 0.02, 0.14], [659.25, 0.16, 0.16]] : [[1760, 0.02, 0.11]];
+      for (const [f, off, cd] of chimeNotes) {
+        const cg = actx.createGain();
+        cg.gain.setValueAtTime(0.0001, now + off);
+        cg.gain.exponentialRampToValueAtTime(0.11, now + off + 0.015);
+        cg.gain.exponentialRampToValueAtTime(0.0001, now + off + cd);
+        cg.connect(hp);
+        const co = actx.createOscillator();
+        co.type = 'sine';
+        co.frequency.value = f;
+        co.connect(cg);
+        co.start(now + off);
+        co.stop(now + off + cd + 0.04);
+        sources.push(co);
+        nodes.push(cg);
+      }
+
+      if (voiceBuf) {
+        const vg = actx.createGain();
+        vg.gain.value = isHannah ? 0.88 : 0.72;
+        vg.connect(hp);
+        const vs = actx.createBufferSource();
+        vs.buffer = voiceBuf;
+        vs.connect(vg);
+        vs.start(now + introDelay);
+        sources.push(vs);
+        nodes.push(vg);
+      }
+
+      if (subtitleCb) {
+        subtitleCb(clip.who, clip.es, Math.round((dur + 1.0) * 1000));
+      }
+      registerEvent(dur + 1.3, sources, nodes);
+    });
+  }
+
+  function playHueyFlyover() {
+    const now = actx.currentTime;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const pan = createSpatialOut([-dir * 135, 34, -64], 36, 0.34);
+
+    const lp = actx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 210;
+    lp.connect(pan);
+
+    const masterG = actx.createGain();
+    masterG.gain.setValueAtTime(0.0001, now);
+    masterG.gain.linearRampToValueAtTime(0.36, now + 1.9);
+    masterG.gain.setValueAtTime(0.36, now + 5.2);
+    masterG.gain.exponentialRampToValueAtTime(0.0001, now + 7.4);
+    masterG.connect(lp);
+
+    // Classic UH-1 Huey two-blade rotor slap (~10.8 Hz)
+    const rotorBase = actx.createGain();
+    rotorBase.gain.value = 0.55;
+    rotorBase.connect(masterG);
+    const lfo = actx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 10.8;
+    const lfoDepth = actx.createGain();
+    lfoDepth.gain.value = 0.45;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(rotorBase.gain);
+
+    const rSrc = actx.createBufferSource();
+    rSrc.buffer = pinkNoiseBuf;
+    rSrc.loop = true;
+    rSrc.connect(rotorBase);
+
+    const turb = actx.createOscillator();
+    turb.type = 'triangle';
+    turb.frequency.setValueAtTime(490, now);
+    turb.frequency.exponentialRampToValueAtTime(385, now + 7.2);
+    const turbG = actx.createGain();
+    turbG.gain.value = 0.048;
+    turb.connect(turbG);
+    turbG.connect(masterG);
+
+    rSrc.start(now);
+    rSrc.stop(now + 7.5);
+    lfo.start(now);
+    lfo.stop(now + 7.5);
+    turb.start(now);
+    turb.stop(now + 7.5);
+
+    registerEvent(7.6, [rSrc, lfo, turb], [pan, lp, masterG, rotorBase, lfoDepth, turbG], (u) => {
+      const x = (-1 + 2 * u) * dir * 135;
+      setSpatialPos(pan, x, 34, -64);
+    });
+  }
+
+  function playJungleCicadas() {
+    const gy = currentGroundY;
+    const now = actx.currentTime;
+    const pan = createSpatialOut([(Math.random() < 0.5 ? -1 : 1) * 16, gy + 5, -24], 20, 0.42);
+    const bp = actx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 4700;
+    bp.Q.value = 4.2;
+    bp.connect(pan);
+
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.048, now + 0.45);
+    g.gain.setValueAtTime(0.044, now + 2.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+    g.connect(bp);
+
+    const lfo = actx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 14;
+    const lfoG = actx.createGain();
+    lfoG.gain.value = 0.024;
+    lfo.connect(lfoG);
+    lfoG.connect(g.gain);
+
+    const s = actx.createBufferSource();
+    s.buffer = pinkNoiseBuf;
+    s.loop = true;
+    s.connect(g);
+
+    s.start(now);
+    s.stop(now + 3.3);
+    lfo.start(now);
+    lfo.stop(now + 3.3);
+    registerEvent(3.5, [s, lfo], [pan, bp, g, lfoG]);
+  }
+
   function playNoirSiren() {
     const gy = currentGroundY;
     const now = actx.currentTime;
@@ -796,6 +1067,11 @@ export function createOpSoundscapeManager() {
     else if (name === 'radio_static') playRadioStatic();
     else if (name === 'noir_siren') playNoirSiren();
     else if (name === 'noir_sax') playNoirSax();
+    else if (name === 'hanoi_hannah') playVoiceBroadcast('hanoi_hannah');
+    else if (name === 'us_intercept') playVoiceBroadcast('us_intercept');
+    else if (name === 'huey_flyover') playHueyFlyover();
+    else if (name === 'jungle_cicadas') playJungleCicadas();
+    else if (name === 'jungle_mortar') playDistantMortar([(Math.random() < 0.5 ? -1 : 1) * 95, 10, -125]);
   }
 
   function setProfile(profileId = 'urban', worldState = null) {
@@ -809,6 +1085,8 @@ export function createOpSoundscapeManager() {
       const cfg = BED_PROFILES[currentProfile];
       nextEventAt = clock + rand(cfg.firstEvent[0], cfg.firstEvent[1]);
     }
+    if (next === 'vietnam_us') preloadVietnamClips('hanoi_hannah');
+    else if (next === 'vietnam_vc') preloadVietnamClips('us_intercept');
     applyBedSettings(true);
   }
 
@@ -853,9 +1131,11 @@ export function createOpSoundscapeManager() {
 
     if (cfg.events.length && clock >= nextEventAt) {
       let evName = pick(cfg.events);
-      // Avoid firing adhan back-to-back within 24s; keep it special
+      // Avoid firing adhan or radio voice broadcasts too close together
       if ((evName === 'adhan' || evName === 'desert_adhan') && clock - lastAdhanAt < 24 && cfg.events.some((e) => e !== evName)) {
         evName = pick(cfg.events.filter((e) => e !== 'adhan' && e !== 'desert_adhan'));
+      } else if ((evName === 'hanoi_hannah' || evName === 'us_intercept') && clock - lastBroadcastAt < 14 && cfg.events.some((e) => e !== evName)) {
+        evName = pick(cfg.events.filter((e) => e !== 'hanoi_hannah' && e !== 'us_intercept'));
       } else if (evName === lastEventName && cfg.events.length > 1) {
         const alts = cfg.events.filter((e) => e !== lastEventName);
         if (alts.length) evName = pick(alts);
@@ -884,6 +1164,7 @@ export function createOpSoundscapeManager() {
     attach,
     setProfile,
     setPlaying,
+    setSubtitleCallback(fn) { subtitleCb = typeof fn === 'function' ? fn : null; },
     update,
     triggerNow,
     getProfile: () => currentProfile

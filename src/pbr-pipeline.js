@@ -32,8 +32,14 @@ const FACTION_TINTS = {
   modern: new THREE.Color(0x9ca892),
   wehrmacht: new THREE.Color(0xa6b0a6),
   red_army: new THREE.Color(0xb8a07a),
+  finnish_white: new THREE.Color(0xdce6ee),
+  coalition: new THREE.Color(0xbca882),
   insurgent: new THREE.Color(0xd2ba92),
+  agency: new THREE.Color(0x2e3642),
   syndicate: new THREE.Color(0x5d6578),
+  usmc: new THREE.Color(0x586b47),
+  vietcong: new THREE.Color(0x3b3d35),
+  balkans_def: new THREE.Color(0x6b705c),
   ace: new THREE.Color(0xe2ecf5)
 };
 
@@ -533,7 +539,7 @@ export function createPbrPipeline(renderer, scene) {
     if (kind === 'enemy') {
       const tint = isAce ? FACTION_TINTS.ace : (FACTION_TINTS[faction] || FACTION_TINTS.modern);
       m.color.copy(tint);
-      if (faction === 'syndicate') {
+      if (faction === 'syndicate' || faction === 'agency') {
         m.roughness = Math.max(0.28, m.roughness * 0.65);
       }
     }

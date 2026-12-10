@@ -9,7 +9,9 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "fetch-assets": "node tools/fetch-cc0-assets.mjs",
-    "compress-models": "node tools/compress-models.mjs"
+    "compress-models": "node tools/compress-models.mjs",
+    "build:op-weapons": "node tools/build-op-weapons.mjs",
+    "build:vietnam-audio": "node tools/generate-vietnam-audio.mjs"
   },
   "dependencies": {
     "@sparkjsdev/spark": "^2.4.0",

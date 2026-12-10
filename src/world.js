@@ -178,6 +178,14 @@ export const SKIES = {
     sunI: 2.3, sunC: '#fff0d4', sunPos: [-95, 110, 50], envI: 0.90,
     roof: '#7a5c4b', groundFlat: true, groundColor: '#8a8579', interior: '#d8c4a0',
     stars: false, discColor: '#fff5dd', discSize: 38, streetLights: false, weather: 'dust', archTheme: 'mostar'
+  },
+  vietnam_jungle: {
+    top: '#2e4a44', mid: '#638070', bot: '#b8c4a6', fog: '#8fa388', fogNear: 46, fogFar: 320,
+    wall: ['#75734b', '#60533c', '#576444', '#867855', '#4b5539', '#6e6549'],
+    win: '#141912', lit: '#ffd480', litP: 0.14, emissiveI: 0.55,
+    sunI: 1.95, sunC: '#f7eac8', sunPos: [-80, 112, 48], envI: 0.86,
+    roof: '#56593b', groundFlat: true, groundColor: '#4e5b3c', interior: '#c9a66b',
+    stars: false, discColor: '#f8eed2', discSize: 34, streetLights: false, weather: 'rain', archTheme: 'vietnam'
   }
 };
 
@@ -291,6 +299,9 @@ function createCharacterAssets(aniso = 2) {
     helmet: new THREE.MeshStandardMaterial({ color: 0x2b3029, roughness: 0.58, metalness: 0.3 }),
     wehrmachtHelmet: new THREE.MeshStandardMaterial({ color: 0x3f453e, roughness: 0.56, metalness: 0.28 }),
     redArmyCoat: new THREE.MeshStandardMaterial({ color: 0x6b5c43, roughness: 0.9 }),
+    arcticHelmet: new THREE.MeshStandardMaterial({ color: 0xdce6ee, roughness: 0.65, metalness: 0.1 }),
+    usmcHelmet: new THREE.MeshStandardMaterial({ color: 0x4b5c3b, roughness: 0.62, metalness: 0.2 }),
+    vcHat: new THREE.MeshStandardMaterial({ color: 0x5c4f36, roughness: 0.85, metalness: 0.05 }),
     gunWood: new THREE.MeshStandardMaterial({ color: 0x5c3a22, roughness: 0.75 }),
     laserRed: new THREE.MeshBasicMaterial({
       color: 0xff2a20,
@@ -345,7 +356,17 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
   if (type === 'decoy') {
     const stick = new THREE.Mesh(G.decoyStick, M.gunWood);
     stick.position.set(0, 0.78, 0.05);
-    const helmMat = faction === 'wehrmacht' ? M.wehrmachtHelmet : faction === 'red_army' ? M.redArmyCoat : M.helmet;
+    const helmMat = faction === 'wehrmacht'
+      ? M.wehrmachtHelmet
+      : faction === 'red_army'
+        ? M.redArmyCoat
+        : faction === 'finnish_white'
+          ? M.arcticHelmet
+          : faction === 'usmc'
+            ? M.usmcHelmet
+            : faction === 'vietcong'
+              ? M.vcHat
+              : M.helmet;
     const helm = new THREE.Mesh(G.helmet, helmMat);
     helm.position.set(0, 1.48, 0.05);
     helm.rotation.z = 0.14;
@@ -396,14 +417,28 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
       if (charAnchors?.grip) gun.position.copy(charAnchors.grip.position);
       else gun.position.set(-0.08, 1.30, 0.24);
       if (pbr) {
-        const wId = role === 'suppressor' ? 'lmg' : (faction === 'wehrmacht' ? 'mosin' : 'sniper');
+        const factionWeaponMap = {
+          wehrmacht: 'kar98k',
+          red_army: 'mosin',
+          finnish_white: 'm28',
+          vietcong: 'svd',
+          insurgent: 'svd',
+          usmc: 'm40',
+          agency: 'wa2000',
+          syndicate: 'psg1',
+          balkans_def: 'm76'
+        };
+        const wId = role === 'suppressor' ? 'lmg' : (factionWeaponMap[faction] || 'sniper');
         const wModel = pbr.instantiateWeaponSync(wId);
         wModel.rotation.y = Math.PI; // flip so -Z barrel points +Z outward from window
         wModel.scale.set(1.45, 1.45, 1.28);
         wModel.traverse((o) => {
           if (o.isMesh && o.material && !Array.isArray(o.material)) {
             o.material = o.material.clone();
-            o.material.color.setHex(role === 'suppressor' ? 0x2c3036 : (faction === 'wehrmacht' ? 0x6b4b32 : 0x22262b));
+            o.material.color.setHex(
+              role === 'suppressor' ? 0x2c3036
+                : (faction === 'wehrmacht' || faction === 'red_army' || faction === 'vietcong') ? 0x6b4b32 : 0x22262b
+            );
             o.material.metalness = 0.55;
             o.material.roughness = 0.42;
           }
@@ -415,7 +450,7 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
         drum.position.set(0, -0.06, 0.22);
         gun.add(drum);
       }
-      if (faction === 'syndicate') {
+      if (faction === 'syndicate' || faction === 'agency') {
         const lsr = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 34, 4), M.laserRed);
         lsr.rotation.x = Math.PI / 2;
         lsr.position.set(0, 0.02, 17.5);
@@ -424,8 +459,9 @@ function buildCharacterInto(root, type, assets, glowTex, isMR, faction = 'modern
     }
     fig.add(gun);
 
+    const isStealthAce = isAce && !!opts.stealthGlint;
     const glintColor = isAce ? 0xcce8ff : role === 'spotter' ? 0x46e6ff : role === 'suppressor' ? 0xff9426 : 0xff3b2a;
-    const glintSize = isAce ? 1.85 : role === 'spotter' ? 2.2 : role === 'suppressor' ? 2.85 : 2.6;
+    const glintSize = isStealthAce ? 0.95 : isAce ? 1.85 : role === 'spotter' ? 2.2 : role === 'suppressor' ? 2.85 : 2.6;
     const glintMat = new THREE.SpriteMaterial({
       map: glowTex,
       color: glintColor,
@@ -1818,6 +1854,22 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
         }
         if (!extraByMat.has(mats.snow)) extraByMat.set(mats.snow, []);
         extraByMat.get(mats.snow).push(sg);
+      } else if (preset === 'vietnam_jungle' && !opts.sawtooth) {
+        const thatch = new THREE.ConeGeometry(1, 1.9, 4);
+        thatch.rotateY(Math.PI / 4);
+        thatch.scale(w * 0.78, 1, d * 0.78);
+        thatch.translate(0, h / 2 + 1.2, 0);
+        const tg = thatch.toNonIndexed();
+        thatch.dispose();
+        tg.applyMatrix4(matW);
+        ensureUv12(tg);
+        const tn = tg.attributes.position.count;
+        tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(tn * 3).fill(0.92), 3));
+        for (const k of Object.keys(tg.attributes)) {
+          if (k !== 'position' && k !== 'normal' && k !== 'uv' && k !== 'uv1' && k !== 'uv2' && k !== 'color') tg.deleteAttribute(k);
+        }
+        if (!extraByMat.has(mats.sandbag)) extraByMat.set(mats.sandbag, []);
+        extraByMat.get(mats.sandbag).push(tg);
       }
 
       if (opts.sawtooth) {
@@ -2154,27 +2206,30 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     const targetCount =
       preset === 'mostar_bridge' ? 16 :
       preset === 'avenue_front' ? 8 :
-      preset === 'arctic_forest' ? 14 :
+      preset === 'arctic_forest' || preset === 'vietnam_jungle' || preset === 'vietnam_us_base' ? 14 :
       preset === 'harbor' ? 20 :
       preset === 'desert_town' ? 22 : 25;
 
     while (state.buildings.length < targetCount && tries < 950) {
       tries++;
-      const spread = preset === 'avenue_front' ? 0.82 : preset === 'mostar_bridge' ? 1.55 : preset === 'viaduct' ? 2.15 : preset === 'arctic_forest' ? 1.55 : 1.9;
+      const isNam = preset === 'vietnam_jungle' || preset === 'vietnam_us_base';
+      const spread = preset === 'avenue_front' ? 0.82 : preset === 'mostar_bridge' ? 1.55 : preset === 'viaduct' ? 2.15 : preset === 'arctic_forest' || isNam ? 1.55 : 1.9;
       const ang = (rng() * 2 - 1) * spread;
       const minD =
         preset === 'mostar_bridge' ? 42 :
         preset === 'avenue_front' ? 54 :
         preset === 'harbor' ? 48 :
         preset === 'arctic_forest' ? 26 :
+        isNam ? 32 :
         preset === 'desert_town' ? 28 :
         preset === 'canyon' ? 32 :
         preset === 'stalingrad_plaza' ? 38 : 34;
-      const spanD = preset === 'avenue_front' ? 38 : preset === 'mostar_bridge' ? 76 : preset === 'arctic_forest' ? 72 : preset === 'desert_town' ? 85 : 110;
+      const spanD = preset === 'avenue_front' ? 38 : preset === 'mostar_bridge' ? 76 : preset === 'arctic_forest' || isNam ? 74 : preset === 'desert_town' ? 85 : 110;
       const dist = minD + rng() * spanD;
       const x = Math.sin(ang) * dist;
       const z = -Math.cos(ang) * dist;
       if (z > -16) continue;
+      if (isNam && Math.abs(z + 24.5) < 9.5) continue;
       if (preset === 'mostar_bridge' && Math.abs(x) < 17) continue;
       if (preset === 'avenue_front' && (z > -44 || Math.abs(ang) > 0.82)) continue;
       if (preset === 'stalingrad_plaza' && Math.abs(x) < 18 && z > -50) continue;
@@ -2182,10 +2237,10 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       if (preset === 'harbor' && Math.abs(x) < 42 && z > -60) continue;
 
       const cols =
-        preset === 'arctic_forest' ? 3 + Math.floor(rng() * 2) :
+        preset === 'arctic_forest' || isNam ? 3 + Math.floor(rng() * 2) :
         preset === 'harbor' ? 5 + Math.floor(rng() * 5) :
         4 + Math.floor(rng() * 4);
-      const dcols = preset === 'arctic_forest' ? 3 + Math.floor(rng() * 2) : 4 + Math.floor(rng() * 3);
+      const dcols = preset === 'arctic_forest' || isNam ? 3 + Math.floor(rng() * 2) : 4 + Math.floor(rng() * 3);
       const rad = Math.max(cols, dcols) * 3.05 * 0.72;
       if (placed.some((p0) => Math.hypot(p0.x - x, p0.z - z) < p0.r + rad + 4.2)) continue;
 
@@ -2193,6 +2248,8 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       if (preset === 'mostar_bridge') rows = 3 + Math.floor(rng() * 2); // 3-4 story Mostar stone blocks
       else if (preset === 'avenue_front') rows = 4 + Math.floor(rng() * 3); // 4-6 story front avenue blocks
       else if (preset === 'arctic_forest') rows = 2 + Math.floor(rng() * 2); // 2-3 story timber cabins/outposts
+      else if (preset === 'vietnam_jungle') rows = 1 + Math.floor(rng() * 2); // 1-2 story bamboo huts / jungle bunkers
+      else if (preset === 'vietnam_us_base') rows = 2 + Math.floor(rng() * 2); // 2-3 story US fire-base barracks / guard towers
       else if (preset === 'harbor') rows = 3 + Math.floor(rng() * 3); // 3-5 story industrial halls
       else if (preset === 'desert_town') rows = 2 + Math.floor(rng() * 3); // 2-4 story adobe compounds
       else if (preset === 'stalingrad_plaza') rows = 3 + Math.floor(rng() * 3); // 3-5 story 1940s brick blocks
@@ -2205,21 +2262,22 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       enqueueBuilding(x, z, cols, dcols, rows, styleIdx, true, {
         baseY: preset === 'mostar_bridge' ? gy + 4.8 : undefined,
         sawtooth: preset === 'harbor' && rng() < 0.65,
-        noHut: preset === 'arctic_forest' || preset === 'mostar_bridge'
+        noHut: preset === 'arctic_forest' || preset === 'mostar_bridge' || isNam
       });
       placed.push({ x, z, r: rad });
     }
 
-    const bgCount = preset === 'arctic_forest' ? 16 : 28;
+    const isNamBg = preset === 'vietnam_jungle' || preset === 'vietnam_us_base';
+    const bgCount = preset === 'arctic_forest' || isNamBg ? 14 : 28;
     for (let i = 0; i < bgCount; i++) {
       const ang = (i / bgCount) * Math.PI * 2 + rng() * 0.08;
-      const dist = preset === 'arctic_forest' ? 155 + rng() * 65 : 215 + rng() * 85;
+      const dist = preset === 'arctic_forest' || isNamBg ? 155 + rng() * 65 : 215 + rng() * 85;
       const bx = Math.sin(ang) * dist;
       const bz = -Math.cos(ang) * dist;
       if (preset === 'mostar_bridge' && Math.abs(bx) < 28 && bz < 10) continue;
       const bgRows =
         preset === 'mostar_bridge' ? 2 + Math.floor(rng() * 2) :
-        preset === 'arctic_forest' ? 2 + Math.floor(rng() * 2) :
+        preset === 'arctic_forest' || isNamBg ? 1 + Math.floor(rng() * 2) :
         preset === 'harbor' || preset === 'desert_town' || preset === 'stalingrad_plaza' ? 3 + Math.floor(rng() * 3) :
         preset === 'noir_towers' ? 12 + Math.floor(rng() * 14) :
         6 + Math.floor(rng() * 8);
@@ -2233,7 +2291,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
         false,
         {
           baseY: preset === 'mostar_bridge' ? gy + 4.8 : undefined,
-          noHut: preset === 'arctic_forest' || preset === 'mostar_bridge'
+          noHut: preset === 'arctic_forest' || preset === 'mostar_bridge' || isNamBg
         }
       );
     }
@@ -2262,20 +2320,24 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
         state.cityMeshes.push(rm);
       }
     }
-    for (const [mat, geos] of extraByMat.entries()) {
-      if (!geos.length) continue;
-      const mixed = geos.some((g) => !!g.index) && geos.some((g) => !g.index);
-      const batch = mixed ? geos.map((g) => (g.index ? g.toNonIndexed() : g)) : geos;
-      const merged = mergeGeometries(batch, false);
-      geos.forEach((g) => g.dispose());
-      if (batch !== geos) batch.forEach((g) => g.dispose());
-      if (!merged) continue;
-      const em = new THREE.Mesh(merged, mat);
-      em.matrixAutoUpdate = false;
-      em.updateMatrix();
-      cityGroup.add(em);
-      state.cityMeshes.push(em);
-    }
+    const flushExtraByMat = () => {
+      for (const [mat, geos] of extraByMat.entries()) {
+        if (!geos.length) continue;
+        const mixed = geos.some((g) => !!g.index) && geos.some((g) => !g.index);
+        const batch = mixed ? geos.map((g) => (g.index ? g.toNonIndexed() : g)) : geos;
+        const merged = mergeGeometries(batch, false);
+        geos.forEach((g) => g.dispose());
+        if (batch !== geos) batch.forEach((g) => g.dispose());
+        if (!merged) continue;
+        const em = new THREE.Mesh(merged, mat);
+        em.matrixAutoUpdate = false;
+        em.updateMatrix();
+        cityGroup.add(em);
+        state.cityMeshes.push(em);
+      }
+      extraByMat.clear();
+    };
+    flushExtraByMat();
 
     const custom = CUSTOM_MAPS.get(state.currentMap.id);
     if (custom && custom.builder.buildCityExtras) {
@@ -2294,6 +2356,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       pushExtraGeo,
       cityGroup
     });
+    flushExtraByMat();
     state.searchlights = landscape.searchlights || null;
 
     // Build persistent Living Windows Pool (decoupled from enemy spawns)
@@ -2306,7 +2369,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     const winScale = new THREE.Vector3(1, 1, 1);
     const winFwd = new THREE.Vector3();
     const minWinY = gy + 1.35;
-    const isWarTheme = p.archTheme === 'stalingrad' || p.archTheme === 'mostar' || p.archTheme === 'arctic';
+    const isWarTheme = p.archTheme === 'stalingrad' || p.archTheme === 'mostar' || p.archTheme === 'arctic' || p.archTheme === 'vietnam';
 
     for (const b of sortedB) {
       if (state.windowSlots.length >= 88) break;

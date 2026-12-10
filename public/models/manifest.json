@@ -78,6 +78,61 @@
         "muzzle": [0, 0.025, -0.92],
         "scopeEye": [0, 0.084, -0.24]
       }
+    },
+    "m40": {
+      "url": "./models/weapons/m40.glb",
+      "length": 1.10,
+      "forwardAxis": "-z",
+      "upAxis": "y",
+      "anchors": {
+        "grip": [0, 0, 0],
+        "muzzle": [0, 0.025, -0.82],
+        "scopeEye": [0, 0.082, -0.24]
+      }
+    },
+    "svd": {
+      "url": "./models/weapons/svd.glb",
+      "length": 1.16,
+      "forwardAxis": "-z",
+      "upAxis": "y",
+      "anchors": {
+        "grip": [0, 0, 0],
+        "muzzle": [0, 0.025, -0.88],
+        "scopeEye": [0, 0.086, -0.24]
+      }
+    },
+    "kar98k": {
+      "url": "./models/weapons/kar98k.glb",
+      "length": 1.11,
+      "forwardAxis": "-z",
+      "upAxis": "y",
+      "anchors": {
+        "grip": [0, 0, 0],
+        "muzzle": [0, 0.024, -0.83],
+        "scopeEye": [0, 0.080, -0.24]
+      }
+    },
+    "psg1": {
+      "url": "./models/weapons/psg1.glb",
+      "length": 1.08,
+      "forwardAxis": "-z",
+      "upAxis": "y",
+      "anchors": {
+        "grip": [0, 0, 0],
+        "muzzle": [0, 0.025, -0.80],
+        "scopeEye": [0, 0.084, -0.24]
+      }
+    },
+    "m76": {
+      "url": "./models/weapons/m76.glb",
+      "length": 1.10,
+      "forwardAxis": "-z",
+      "upAxis": "y",
+      "anchors": {
+        "grip": [0, 0, 0],
+        "muzzle": [0, 0.025, -0.82],
+        "scopeEye": [0, 0.084, -0.24]
+      }
     }
   },
   "props": {

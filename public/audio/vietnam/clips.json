@@ -1,0 +1,86 @@
+{
+  "hanoi_hannah": [
+    {
+      "id": "hannah_01",
+      "file": "./audio/vietnam/hannah_01.wav",
+      "who": "📻 HANOI HANNAH (RADIO HANOI)",
+      "en": "How are you, GI? It seems to me that most of you are poorly informed about the going of the war.",
+      "es": "«¿Cómo estás, G.I.? Me parece que la mayoría de ustedes están muy mal informados sobre el rumbo de esta guerra.»",
+      "durationSec": 7.47
+    },
+    {
+      "id": "hannah_02",
+      "file": "./audio/vietnam/hannah_02.wav",
+      "who": "📻 HANOI HANNAH (RADIO HANOI)",
+      "en": "GI, your government has lied to you. You know you cannot win this war. Go home while you still can.",
+      "es": "«G.I., tu gobierno te mintió. Sabés que no podés ganar esta guerra. Volvé a casa mientras todavía puedas.»",
+      "durationSec": 9.03
+    },
+    {
+      "id": "hannah_03",
+      "file": "./audio/vietnam/hannah_03.wav",
+      "who": "📻 HANOI HANNAH (RADIO HANOI)",
+      "en": "Why die in the mud of a foreign jungle for a lost cause, GI? Your family is waiting for you.",
+      "es": "«¿Por qué morir en el barro de una selva extranjera por una causa perdida, G.I.? Tu familia te está esperando.»",
+      "durationSec": 7.48
+    },
+    {
+      "id": "hannah_04",
+      "file": "./audio/vietnam/hannah_04.wav",
+      "who": "📻 HANOI HANNAH (RADIO HANOI)",
+      "en": "Listen to the rain, GI. Our snipers can see you in that watchtower. Lay down your rifle.",
+      "es": "«Escuchá la lluvia, G.I. Nuestros francotiradores te ven en esa torre de vigilancia. Soltá tu rifle.»",
+      "durationSec": 8.62
+    },
+    {
+      "id": "hannah_05",
+      "file": "./audio/vietnam/hannah_05.wav",
+      "who": "📻 HANOI HANNAH (RADIO HANOI)",
+      "en": "Another American boy lost in the jungle. Who will remember you back home, GI?",
+      "es": "«Otro muchacho estadounidense perdido en la selva. ¿Quién te va a recordar en tu país, G.I.?»",
+      "durationSec": 6.6
+    },
+    {
+      "id": "hannah_06",
+      "file": "./audio/vietnam/hannah_06.wav",
+      "who": "📻 HANOI HANNAH (RADIO HANOI)",
+      "en": "You are all alone out there, GI. Your commanders do not care if you live or die.",
+      "es": "«Estás completamente solo ahí afuera, G.I. A tus comandantes no les importa si vivís o morís.»",
+      "durationSec": 6.61
+    }
+  ],
+  "us_intercept": [
+    {
+      "id": "us_radio_01",
+      "file": "./audio/vietnam/us_radio_01.wav",
+      "who": "📻 INTERCEPTADO USMC",
+      "en": "Command, this is Watchtower Two. Taking sniper fire from the treeline across the river!",
+      "es": "«[INTERCEPTADO USMC] Comando, aquí Torre Dos. ¡Recibimos fuego de francotirador desde la arboleda del río!»",
+      "durationSec": 6.08
+    },
+    {
+      "id": "us_radio_02",
+      "file": "./audio/vietnam/us_radio_02.wav",
+      "who": "📻 INTERCEPTADO USMC",
+      "en": "Watch out, Charlie is in the bamboo bunkers! Requesting Huey gunship support, over!",
+      "es": "«[INTERCEPTADO USMC] ¡Cuidado, Charlie está en los búnkeres de bambú! ¡Solicito apoyo de Huey, cambio!»",
+      "durationSec": 6.43
+    },
+    {
+      "id": "us_radio_03",
+      "file": "./audio/vietnam/us_radio_03.wav",
+      "who": "📻 INTERCEPTADO USMC",
+      "en": "White Feather is on overwatch. Keep your heads down and scan the ridge!",
+      "es": "«[INTERCEPTADO USMC] Pluma Blanca está en vigilancia. ¡Agachen las cabezas y barran la ladera!»",
+      "durationSec": 4.46
+    },
+    {
+      "id": "us_radio_04",
+      "file": "./audio/vietnam/us_radio_04.wav",
+      "who": "📻 INTERCEPTADO USMC",
+      "en": "Tower One pinned down! Does anybody have eyes on that sniper across the water?",
+      "es": "«[INTERCEPTADO USMC] ¡Torre Uno fijada! ¿Alguien tiene visual sobre ese francotirador del otro lado del río?»",
+      "durationSec": 5.19
+    }
+  ]
+}
