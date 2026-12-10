@@ -230,7 +230,58 @@ body.in-play #perfBadge{top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0
   position:fixed;z-index:8;inset:0;pointer-events:none;
   background:radial-gradient(circle at 50% 50%,transparent 0,transparent 41vmin,rgba(0,0,0,.72) 41.8vmin,#030508 43.5vmin);
 }
+#scope.thermal-on{
+  background:radial-gradient(circle at 50% 50%,rgba(20,255,165,.09) 0,rgba(12,72,56,.16) 41vmin,rgba(2,14,10,.88) 41.8vmin,#020806 43.5vmin);
+  box-shadow:inset 0 0 120px rgba(45,245,175,.18);
+}
 #scope svg{position:absolute;left:50%;top:50%;width:86vmin;height:86vmin;transform:translate(-50%,-50%)}
+
+.tactical-opt-row{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 11px;border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:2px;
+}
+.tactical-opt-row label{
+  display:flex;align-items:center;gap:8px;font:600 11.5px/1.2 var(--mono);color:var(--brass);text-transform:uppercase;letter-spacing:.06em;flex:1;min-width:220px;
+}
+.tactical-opt-row select{
+  flex:1;min-width:170px;background:rgba(8,11,17,.92);color:var(--ink);border:1px solid var(--line);
+  padding:6px 8px;font:600 11.5px/1.2 var(--mono);border-radius:2px;
+}
+.tactical-opt-hint{font-size:11px;color:var(--dim);line-height:1.3}
+.tactical-opt-row .tactical-opt-check{
+  flex:1 0 100%;cursor:pointer;text-transform:none;letter-spacing:0;
+  color:var(--ink);font:600 12px/1.3 var(--sans);padding-top:4px;border-top:1px solid rgba(255,255,255,.07);
+}
+.tactical-opt-row .tactical-opt-check input{accent-color:var(--brass);width:15px;height:15px}
+
+#ammoCorner{
+  position:fixed;z-index:13;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(46px + env(safe-area-inset-bottom,0px));
+  min-width:176px;max-width:240px;padding:9px 12px;border:1.5px solid rgba(217,179,106,.7);border-left:4px solid var(--brass);
+  background:rgba(8,12,20,.88);color:var(--ink);font-family:var(--mono);text-align:right;cursor:pointer;border-radius:3px;
+  box-shadow:0 6px 20px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:4px;pointer-events:auto;
+}
+#ammoCorner[hidden]{display:none}
+#ammoCorner.low{border-color:rgba(255,179,92,.85);border-left-color:#ffb35c}
+#ammoCorner.empty{border-color:#ff5b47;border-left-color:#e2513d;background:rgba(48,10,10,.92);animation:ammoPulse .65s infinite alternate}
+#ammoCorner.reloading{border-color:#5dd39e;border-left-color:#5dd39e}
+@keyframes ammoPulse{from{box-shadow:0 0 8px rgba(226,81,61,.45)}to{box-shadow:0 0 20px rgba(255,95,72,.9)}}
+.ac-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+.ac-spec{padding:1px 5px;border:1px solid rgba(93,211,158,.5);background:rgba(93,211,158,.12);color:#9ef5cb;font-size:9.5px}
+.ac-main{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.ac-count{font:900 30px/.95 var(--display);letter-spacing:.02em;color:var(--ink)}
+#ammoCorner.empty .ac-count{color:#ff8675}
+.ac-state{font:700 10.5px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ok)}
+#ammoCorner.low .ac-state{color:#ffb35c}
+#ammoCorner.empty .ac-state{color:#ff8675}
+#ammoCorner.reloading .ac-state{color:#9ef5cb}
+.ac-bar{position:relative;height:7px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+.ac-fill{height:100%;background:var(--brass);transition:width .06s linear}
+#ammoCorner.empty .ac-fill{background:#e2513d}
+#ammoCorner.reloading .ac-fill{background:#5dd39e}
+.ac-sweet{position:absolute;top:0;bottom:0;left:42%;width:30%;background:rgba(255,222,110,.36);border-inline:1px solid rgba(255,222,110,.9);pointer-events:none}
+@media (pointer:coarse){
+  #ammoCorner{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;min-width:154px;padding:7px 10px}
+}
 
 #hurt{position:fixed;z-index:7;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 30%,rgba(200,30,20,.78) 100%)}
 #slowmo{position:fixed;z-index:6;inset:0;pointer-events:none;opacity:0;transition:opacity .16s ease;background:radial-gradient(circle at 50% 50%,transparent 48%,rgba(120,190,255,.22) 100%)}
@@ -415,6 +466,21 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
       <div class="asset-track"><div id="assetFill" class="asset-fill"></div></div>
     </div>
 
+    <div class="tactical-opt-row">
+      <label for="manualReloadSel">🔄 Recarga
+        <select id="manualReloadSel">
+          <option value="auto">Según nivel (Nv 4+ manual)</option>
+          <option value="on">Manual (todos los niveles)</option>
+          <option value="off">Automática (todos los niveles)</option>
+        </select>
+      </label>
+      <span id="manualReloadHint" class="tactical-opt-hint"></span>
+      <label class="tactical-opt-check" for="opsArmoryCheck">
+        <input id="opsArmoryCheck" type="checkbox">
+        📦 Op. Especiales: Armero físico y munición acotada
+      </label>
+    </div>
+
     <div class="actions">
       <button id="bVR" class="btn primary" type="button">🥽 Jugar en VR (Escenario 3D)</button>
       <button id="bFlat" class="btn" type="button">🖥️ Jugar en pantalla</button>
@@ -516,11 +582,11 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
         <div class="ctrls" style="border:0;padding:0">
           <div>
             <h2>Controles Meta Quest 3</h2>
-            <p><b>Vista limpia por defecto:</b> el HUD arranca oculto. Arriba a la izquierda siempre tenés <b>❓ AYUDA</b> (se oculta al usar la mira): disparale con el gatillo sin gastar balas para ver controles, objetivo y ajustar el giro o el HUD. <b>Stick izq.:</b> moverte · <b>Stick der.:</b> rotar vista (costados y arriba/abajo para jugar sentado) · <b>Grip der. + Stick der. ↑↓:</b> zoom en mira · <b>2 manos cerca:</b> estabilización · <b>X o 2 Grip:</b> subir · <b>A:</b> recargar · <b>B:</b> arma · <b>Clic stick:</b> señuelo · <b>Y:</b> ayuda/pausa.</p>
+            <p><b>Vista limpia por defecto:</b> el HUD arranca oculto. Arriba a la izquierda siempre tenés <b>❓ AYUDA</b> (se oculta al usar la mira): disparale con el gatillo sin gastar balas para ver controles, objetivo y ajustar el giro o el HUD. <b>Stick izq.:</b> caminar (<b>clic stick izq. mientras te movés:</b> correr) · <b>Stick der.:</b> rotar vista (costados y arriba/abajo para jugar sentado) · <b>Grip der. + Stick der. ↑↓:</b> zoom en mira · <b>2 manos cerca:</b> estabilización · <b>X o 2 Grip:</b> subir · <b>A</b> (o Grip cerca del rifle): recargar · <b>Toque corto Grip:</b> función especial del arma · <b>Gatillo mano libre:</b> agarrar y lanzar granada real · <b>B</b> (cerca del Armero en Campaña): dejar arma y agarrar otra · <b>Clic stick:</b> señuelo · <b>Y:</b> ayuda/pausa.</p>
           </div>
           <div>
             <h2>Controles en Pantalla</h2>
-            <p><b>WASD / Flechas:</b> moverte · <b>Mouse:</b> apuntar · <b>Clic der. o E:</b> mira · <b>Rueda:</b> zoom · <b>Shift:</b> aguantar pulso · <b>T:</b> señuelo · <b>C / Z:</b> agacharse / cuerpo a tierra · <b>F:</b> subir · <b>Q o 1–7:</b> arma · <b>R:</b> recargar · <b>H:</b> mostrar/ocultar HUD · <b>F1 o ❓ AYUDA:</b> guía rápida.</p>
+            <p><b>WASD / Flechas:</b> caminar · <b>Shift (en movimiento sin mira):</b> correr · <b>Shift (con mira):</b> aguantar pulso · <b>Mouse:</b> apuntar · <b>Clic der. o E:</b> mira · <b>Rueda:</b> zoom · <b>G (mantener y soltar):</b> granada · <b>V / Clic medio:</b> modo especial del arma · <b>T:</b> señuelo · <b>C / Z:</b> agacharse / cuerpo a tierra · <b>F:</b> subir / cambiar arma en el Armero · <b>Q o 1–7:</b> arma (en Campaña desde el Armero) · <b>R:</b> recargar · <b>H:</b> HUD · <b>F1:</b> guía.</p>
           </div>
         </div>
       </div>
@@ -544,6 +610,8 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
       <button id="hDecoyBtn" class="hud-link" type="button">🪖 Señuelo (T)</button>
       <button id="hBreathBtn" class="hud-link" type="button">🫁 Pulso (Shift)</button>
       <button id="hWeapBtn" class="hud-link" type="button">Arma (Q)</button>
+      <button id="hSpecBtn" class="hud-link" type="button">⚙️ Modo (V)</button>
+      <button id="hGrenBtn" class="hud-link" type="button">💣 Granada (G)</button>
       <button id="hClimbBtn" class="hud-link" type="button" hidden>⬆ Subir (F)</button>
       <button id="hPerfBtn" class="hud-link" type="button">📊 FPS (P)</button>
       <a class="hud-link" href="/">← Índice</a>
@@ -563,6 +631,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
 </div>
 
 <div id="cross" hidden></div>
+<button id="ammoCorner" type="button" hidden aria-label="Estado de munición y recarga"></button>
 <div id="scope" hidden>
   <svg id="scopeSvg" aria-hidden="true" viewBox="0 0 200 200"></svg>
 </div>
@@ -583,9 +652,13 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
   </div>
   <div class="touch-btns">
     <button id="tCrouch" type="button">POSTURA</button>
+    <button id="tSprint" type="button">CORRER</button>
     <button id="tDecoy" type="button">SEÑUELO</button>
     <button id="tClimb" type="button">SUBIR</button>
     <button id="tWeapon" type="button">ARMA</button>
+    <button id="tSpec" type="button">MODO</button>
+    <button id="tGren" type="button">GRANADA</button>
+    <button id="tReload" type="button">RECARG.</button>
     <button id="tScope" type="button">MIRA</button>
     <button id="tFire" type="button">FUEGO</button>
   </div>
@@ -622,16 +695,16 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
           <li><b>Gatillo:</b> disparar (disparale arriba a la izquierda a <b>❓ AYUDA</b> sin gastar balas para abrir o cerrar esta guía).</li>
           <li><b>Vista sentada y zoom:</b> <b>Stick der.</b> rota la vista (costados y arriba/abajo) · <b>Grip der. + Stick der. ↑↓</b> regula el zoom · <b>2 manos cerca</b> estabiliza el pulso.</li>
           <li><b>Moverse y subir:</b> <b>Stick izq.</b> desplaza sin girar · <b>[X]</b> (o clic de stick cerca) o <b>impulso con 2 Grip</b> sube escaleras/bloques.</li>
-          <li><b>Acciones:</b> <b>[A]</b> recargar · <b>[B]</b> cambiar arma · <b>[Clic stick]</b> casco señuelo · <b>[Y]</b> pausa/ayuda.</li>
+          <li><b>Acciones:</b> <b>[A]</b> (o Grip cerca del rifle) recargar · <b>[Toque corto Grip]</b> función especial del arma · <b>[Gatillo mano libre + Grip]</b> agarrar granada, sacar seguro con Grip y soltar gatillo para lanzar (rebota en paredes/objetos y atraviesa vidrios salvo tiros muy débiles) · <b>[B]</b> o Grip en el Armero (Campaña u Op. Esp. con Armero): dejar arma y agarrar otra · <b>[Clic stick]</b> señuelo · <b>[Y]</b> pausa/ayuda.</li>
         </ul>
       </section>
 
       <section class="help-card" style="grid-column:1 / -1">
         <h2>🖥️ Controles en Pantalla / Táctil</h2>
         <ul>
-          <li><b>Mouse + Clic izq. / Espacio:</b> apuntar y disparar · <b>Clic der. o E:</b> mira · <b>Rueda:</b> zoom · <b>Shift:</b> aguantar respiración.</li>
-          <li><b>WASD / Flechas:</b> moverse · <b>C / Z:</b> agacharse / cuerpo a tierra · <b>F:</b> subir escalera o bloque · <b>T:</b> casco señuelo.</li>
-          <li><b>R:</b> recargar · <b>Q o 1–7:</b> cambiar arma · <b>H:</b> mostrar/ocultar HUD · <b>P:</b> FPS técnico · <b>M:</b> música · <b>F1:</b> ayuda.</li>
+          <li><b>Mouse + Clic izq. / Espacio:</b> apuntar y disparar · <b>Clic der. o E:</b> mira · <b>Rueda:</b> zoom · <b>Shift:</b> correr (sin mira) / aguantar pulso (con mira) · <b>G (mantener y soltar):</b> preparar y lanzar granada.</li>
+          <li><b>WASD / Flechas:</b> moverse · <b>C / Z:</b> agacharse / cuerpo a tierra · <b>F:</b> subir o intercambiar arma en el Armero · <b>T:</b> casco señuelo.</li>
+          <li><b>R:</b> recargar (pulsá en zona dorada para recarga rápida) · <b>V / Clic medio:</b> modo especial del arma · <b>Q o 1–7:</b> cambiar arma (junto al Armero si la munición está acotada) · <b>H:</b> HUD · <b>P:</b> FPS · <b>M:</b> música · <b>F1:</b> ayuda.</li>
         </ul>
       </section>
     </div>
@@ -639,6 +712,8 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(4,7
     <div class="help-actions">
       <form method="dialog" style="display:contents"><button id="helpCloseBtn" class="btn sm primary" type="submit" autofocus>▶ Volver al juego</button></form>
       <button id="helpToggleHudBtn" class="btn sm" type="button">👁️ HUD: Oculto (Mostrar · H)</button>
+      <button id="helpToggleReloadBtn" class="btn sm" type="button">🔄 Recarga manual: Auto</button>
+      <button id="helpToggleOpsArmoryBtn" class="btn sm" type="button">📦 Armero Op. Esp.: No</button>
       <button id="helpTogglePerfBtn" class="btn sm" type="button">📊 FPS: Oculto (P)</button>
       <button id="helpToggleHintsBtn" class="btn sm" type="button">💡 Mini ayudas (i): Sí</button>
       <button id="helpTurnBtn" class="btn sm" type="button">🔄 Giro vista: 1.0×</button>

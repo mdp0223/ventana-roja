@@ -695,7 +695,9 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     glassPanes: [],
     cityMeshes: [],
     occluders: [],
+    destructibleCovers: [],
     playerDecoy: null,
+    armoryStation: null,
     onThunder: null,
     splatActive: false,
     mirrorMode: 'auto',
@@ -814,7 +816,10 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     state.climbables = [];
     state.hintPoints = [];
     state.glassPanes = [];
+    state.destructibleCovers = [];
     state.playerDecoy = null;
+    if (state.armoryStation?.signTex) state.armoryStation.signTex.dispose();
+    state.armoryStation = null;
     staticBuckets = new Map();
     propBuckets = new Map();
     contactShadowGeos = [];
@@ -822,6 +827,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     for (const ch of mapGroup.children.slice()) {
       ch.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
+        if (o.userData?.destructibleCover && o.material?.dispose) o.material.dispose();
       });
       mapGroup.remove(ch);
     }
@@ -861,13 +867,29 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   function addBox(w, h, d, x, y, z, matOrKey, opts = {}) {
     const matKey = typeof matOrKey === 'string' ? matOrKey : null;
     const mat = matKey ? (mats[matKey] || mats.concrete) : matOrKey;
+    const bnd = state.currentMap?.bounds;
+    const isOuterWall = !!bnd && (Math.abs(x) >= Math.max(Math.abs(bnd.minX), Math.abs(bnd.maxX)) - 0.15 || z >= bnd.maxZ - 0.2);
+    const isDestructible = opts.destructible !== false
+      && opts.solid !== false
+      && opts.cover !== false
+      && !opts.walk
+      && !opts.ry
+      && !isOuterWall
+      && !!matKey
+      && y > 0.15
+      && h >= 0.55
+      && h <= 2.65
+      && w <= 4.6
+      && d <= 1.2;
 
+    let boxRef = null;
     if (opts.solid !== false && !opts.ry) {
-      state.solidBoxes.push({
+      boxRef = {
         minX: x - w / 2, maxX: x + w / 2,
         minZ: z - d / 2, maxZ: z + d / 2,
         minY: y - h / 2, maxY: y + h / 2
-      });
+      };
+      state.solidBoxes.push(boxRef);
     }
     if (opts.walk) {
       state.walkSurfaces.push({
@@ -882,6 +904,32 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, opts.ry || 0, 0)),
       new THREE.Vector3(1, 1, 1)
     );
+
+    if (isDestructible) {
+      const cloneMat = mat.clone();
+      const geo = makeWorldUvBox(w, h, d, new THREE.Matrix4());
+      const m = new THREE.Mesh(geo, cloneMat);
+      m.position.set(x, y, z);
+      m.castShadow = opts.castShadow !== false;
+      m.receiveShadow = opts.receiveShadow !== false;
+      const entry = {
+        mesh: m,
+        solidBox: boxRef,
+        baseY: y,
+        baseH: h,
+        minY: y - h / 2,
+        maxHp: Math.round(90 + Math.min(80, w * h * 18)),
+        hp: 0,
+        stage: 0,
+        destroyed: false,
+        origColor: cloneMat.color ? cloneMat.color.clone() : null
+      };
+      entry.hp = entry.maxHp;
+      m.userData.destructibleCover = entry;
+      state.destructibleCovers.push(entry);
+      mapGroup.add(m);
+      return m;
+    }
 
     if (opts.cover !== false) {
       const occ = new THREE.BoxGeometry(w, h, d);
@@ -1206,14 +1254,74 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     addBox(w, plinthH, d, 0, -slabH - plinthH / 2, cz, plinthMat, { walk: false, castShadow: false });
   }
 
+  function addArmoryRack(x, z, yaw = 0) {
+    // Mesa táctica del Armero (0 draw calls extra: usa el batch estático)
+    addBox(1.86, 0.08, 0.58, x, 0.84, z, 'wood', { walk: false, castShadow: true });
+    const legC = Math.cos(yaw), legS = Math.sin(yaw);
+    for (const [lx, lz] of [[-0.84, -0.22], [0.84, -0.22], [-0.84, 0.22], [0.84, 0.22]]) {
+      const wx = x + lx * legC + lz * legS;
+      const wz = z - lx * legS + lz * legC;
+      addBox(0.08, 0.80, 0.08, wx, 0.40, wz, 'steel', { walk: false, cover: false, castShadow: false });
+    }
+    addProp('ammo_box', 0.62, 0.42, 0.42, x + 1.15 * legC, 0, z - 1.15 * legS, { yaw: yaw - 0.35 });
+
+    const rackGroup = new THREE.Group();
+    rackGroup.position.set(x, 0.88, z);
+    rackGroup.rotation.y = yaw;
+    mapGroup.add(rackGroup);
+
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 512;
+    signCanvas.height = 128;
+    const signTex = new THREE.CanvasTexture(signCanvas);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    const signMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.56, 0.39),
+      new THREE.MeshBasicMaterial({ map: signTex, fog: false })
+    );
+    signMesh.position.set(0, 0.42, -0.24);
+    rackGroup.add(signMesh);
+
+    // Caja visual de granadas sobre el borde derecho de la mesa
+    const grenadeCluster = new THREE.Group();
+    grenadeCluster.position.set(0.78, 0.06, 0.14);
+    const grBodyGeo = new THREE.SphereGeometry(0.042, 10, 8);
+    grBodyGeo.scale(0.85, 1.15, 0.85);
+    const grBodyMat = new THREE.MeshStandardMaterial({ color: 0x3b4d32, roughness: 0.55, metalness: 0.25 });
+    const grCapMat = new THREE.MeshStandardMaterial({ color: 0x9aa3a8, roughness: 0.35, metalness: 0.75 });
+    const grCapGeo = new THREE.CylinderGeometry(0.016, 0.018, 0.024, 8);
+    for (const [gx, gz] of [[-0.05, -0.02], [0.04, -0.03], [0, 0.05]]) {
+      const b = new THREE.Mesh(grBodyGeo, grBodyMat);
+      b.position.set(gx, 0.04, gz);
+      const c = new THREE.Mesh(grCapGeo, grCapMat);
+      c.position.set(gx, 0.095, gz);
+      grenadeCluster.add(b, c);
+    }
+    rackGroup.add(grenadeCluster);
+
+    addHintPoint('armory', 'Armero táctico', x, 1.32, z, 0.92);
+    state.armoryStation = {
+      pos: new THREE.Vector3(x, 0, z),
+      yaw,
+      group: rackGroup,
+      slotOffsets: [-0.62, -0.21, 0.21, 0.62],
+      signCanvas,
+      signTex,
+      signMesh,
+      grenadeCluster
+    };
+    return state.armoryStation;
+  }
+
   function addSpawnShelter(sx, sz, wallMatKey, roofMatKey, openSide = 1) {
     // Full head-to-toe L-baffled shelter room with a 2.2m unobstructed side doorway
     addBox(3.4, 2.45, 0.32, sx, 1.225, sz - 1.4, wallMatKey);
-    addBox(0.32, 2.45, 3.0, sx - openSide * 1.56, 1.225, sz, wallMatKey);
-    addBox(3.4, 2.45, 0.32, sx, 1.225, sz + 1.4, wallMatKey);
-    addBox(0.32, 2.45, 0.56, sx + openSide * 1.56, 1.225, sz - 1.12, wallMatKey);
-    addBox(3.6, 0.2, 3.2, sx, 2.55, sz, roofMatKey, { walk: false });
+    addBox(0.32, 2.45, 3.0, sx - openSide * 1.56, 1.225, sz, wallMatKey, { destructible: false });
+    addBox(3.4, 2.45, 0.32, sx, 1.225, sz + 1.4, wallMatKey, { destructible: false });
+    addBox(0.32, 2.45, 0.56, sx + openSide * 1.56, 1.225, sz - 1.12, wallMatKey, { destructible: false });
+    addBox(3.6, 0.2, 3.2, sx, 2.55, sz, roofMatKey, { walk: false, destructible: false });
     addTacticalMirror(sx + openSide * 1.66, 1.42, sz - 0.92, -0.52 * openSide);
+    addArmoryRack(sx - openSide * 0.1, sz - 0.94, 0);
   }
 
   function addBreakableGlass(w, h, x, y, z, ry = 0) {
@@ -1229,7 +1337,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
 
   const mapHelpers = {
     BASE, mats, pbr, mapGroup, cityGroup, charAssets, state, makeWorldUvBox,
-    addBox, addBaseSlab, addSpawnShelter, addProp, addHintPoint, addClimbCrate, addLadder, addStairs,
+    addBox, addBaseSlab, addSpawnShelter, addArmoryRack, addProp, addHintPoint, addClimbCrate, addLadder, addStairs,
     addTacticalMirror, addPlayerDecoyRig, buildFrontParapetWithMurderHoles, addBreakableGlass
   };
 
@@ -1293,6 +1401,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
 
       // Central interior cover wall in front of spawn (0, 0, 4.8) + interior props
       addBox(3.8, 2.45, 0.36, 0, 1.225, 2.7, 'concrete');
+      addArmoryRack(0.0, 3.22, 0);
       addProp('sandbag', 1.75, 1.02, 0.52, -2.4, 0, 0.6);
       addProp('wooden_crate', 0.95, 1.25, 0.95, 2.7, 0, 0.45);
       addProp('ammo_box', 0.68, 0.45, 0.45, 1.85, 0, 1.15, { yaw: 0.35 });
@@ -1462,6 +1571,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       // Central protective baffle wall & light roof covering spawn (0, 0, 5.4) facing forward toward Stari Most
       addBox(3.6, 2.5, 0.42, 0, 1.25, 3.2, 'sandstone');
       addBox(4.0, 0.2, 2.8, 0, 2.55, 4.4, 'scorchedBrick', { walk: false });
+      addArmoryRack(0.0, 3.74, 0);
       addTacticalMirror(1.92, 1.44, 3.35, 0.45);
 
       // Bombed limestone & sandstone ruin flank bays with breakable window panes (leaving center view clear to bridge)
@@ -2366,7 +2476,52 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   }
 
   function syncOccluders() {
-    state.occluders = [ground, ...state.coverOcc, ...(state.cityMeshes || [])];
+    const activeDestr = (state.destructibleCovers || [])
+      .filter((dc) => !dc.destroyed && dc.mesh)
+      .map((dc) => dc.mesh);
+    state.occluders = [ground, ...state.coverOcc, ...activeDestr, ...(state.cityMeshes || [])];
+  }
+
+  const _damageTint = new THREE.Color(0x4a4540);
+  function applyCoverStage(entry) {
+    const sy = entry.stage === 3 ? 0.14 : entry.stage === 2 ? 0.54 : entry.stage === 1 ? 0.88 : 1.0;
+    entry.mesh.scale.set(1, sy, 1);
+    entry.mesh.position.y = entry.minY + (entry.baseH * sy) * 0.5;
+    entry.mesh.updateMatrixWorld(true);
+    if (entry.solidBox) {
+      entry.solidBox.maxY = entry.minY + entry.baseH * sy;
+    }
+    if (entry.origColor && entry.mesh.material?.color) {
+      const darkK = entry.stage === 3 ? 0.62 : entry.stage === 2 ? 0.42 : entry.stage === 1 ? 0.20 : 0;
+      entry.mesh.material.color.copy(entry.origColor).lerp(_damageTint, darkK);
+    }
+  }
+
+  function damageCover(entry, amount) {
+    if (!entry || entry.destroyed) return { stageChanged: false, stage: 3, destroyed: true };
+    entry.hp = Math.max(0, entry.hp - amount);
+    const ratio = entry.hp / Math.max(1, entry.maxHp);
+    const nextStage = ratio <= 0 ? 3 : ratio <= 0.34 ? 2 : ratio <= 0.68 ? 1 : 0;
+    const stageChanged = nextStage !== entry.stage;
+    entry.stage = nextStage;
+    if (nextStage === 3) {
+      entry.destroyed = true;
+      applyCoverStage(entry);
+      syncOccluders();
+    } else if (stageChanged) {
+      applyCoverStage(entry);
+    }
+    return { stageChanged, stage: nextStage, destroyed: entry.destroyed };
+  }
+
+  function resetDestructibleCovers() {
+    for (const entry of state.destructibleCovers || []) {
+      entry.hp = entry.maxHp;
+      entry.stage = 0;
+      entry.destroyed = false;
+      applyCoverStage(entry);
+    }
+    syncOccluders();
   }
 
   const _vInc = new THREE.Vector3();
@@ -2674,6 +2829,8 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     setMrPassThroughMode,
     setScopePassMode,
     setSplatActive,
-    setExternalMapActive
+    setExternalMapActive,
+    damageCover,
+    resetDestructibleCovers
   };
 }

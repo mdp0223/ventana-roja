@@ -6,6 +6,7 @@ import {
   createGltfIO,
   encodeImageToKtx2
 } from './compress-models.mjs';
+import { buildBazookaGlb } from './build-bazooka-glb.mjs';
 
 const ROOT = path.resolve('.');
 const RAW = path.join(ROOT, '.raw-assets');
@@ -242,28 +243,11 @@ async function buildWeaponVariants() {
     console.log(`[WPN] ${v.id}.glb -> ${(glb.byteLength / 1024).toFixed(1)} KB`);
   }
 
-  // Bazooka RPG: build from real Poly Haven propane_tank + barrel_stove stovepipe/metal PBR
+  // Bazooka RPG-7: build dedicated launcher + detachable warhead GLB
   const bazOut = path.join(outDir, 'bazooka.glb');
   if (FORCE || !fs.existsSync(bazOut)) {
-    const stovePath = await downloadPolyHavenGltf('barrel_stove');
-    const doc = await io.read(stovePath);
-    // Keep all meshes or tube-like meshes if present, else re-tint as olive launcher tube
-    const rootNodes = doc.getRoot().listNodes();
-    const pipeNodes = rootNodes.filter((n) => /pipe|chimney|tube|flue/i.test(n.getName()));
-    if (pipeNodes.length > 0) {
-      for (const n of rootNodes) {
-        if (!pipeNodes.includes(n)) n.dispose();
-      }
-    }
-    for (const mat of doc.getRoot().listMaterials()) {
-      mat.setBaseColorFactor([0.36, 0.44, 0.28, 1]);
-      mat.setRoughnessFactor(0.62);
-      mat.setMetallicFactor(0.45);
-    }
-    await compressGlbDocument(doc, { maxTexSize: 512 });
-    const glb = await io.writeBinary(doc);
-    fs.writeFileSync(bazOut, glb);
-    console.log(`[WPN] bazooka.glb -> ${(glb.byteLength / 1024).toFixed(1)} KB`);
+    const bytes = await buildBazookaGlb(bazOut);
+    console.log(`[WPN] bazooka.glb (RPG-7) -> ${(bytes / 1024).toFixed(1)} KB`);
   } else {
     console.log('[WPN] bazooka.glb (cached)');
   }
@@ -329,7 +313,7 @@ function writeManifest() {
       carbine: { url: './models/weapons/carbine.glb', length: 0.84, forwardAxis: '+x', upAxis: 'y', anchors: { grip: [0, 0, 0], muzzle: [0, 0.024, -0.58], scopeEye: [0, 0.076, -0.22] } },
       lmg: { url: './models/weapons/lmg.glb', length: 1.14, forwardAxis: '+x', upAxis: 'y', anchors: { grip: [0, 0, 0], muzzle: [0, 0.026, -0.86], scopeEye: [0, 0.084, -0.25] } },
       wa2000: { url: './models/weapons/wa2000.glb', length: 0.96, forwardAxis: '+x', upAxis: 'y', anchors: { grip: [0, 0, 0], muzzle: [0, 0.024, -0.70], scopeEye: [0, 0.082, -0.24] } },
-      bazooka: { url: './models/weapons/bazooka.glb', length: 1.08, forwardAxis: 'y', upAxis: 'z', anchors: { grip: [0, 0, 0], muzzle: [0, 0.032, -0.80], scopeEye: [0, 0.084, -0.24] } }
+      bazooka: { url: './models/weapons/bazooka.glb', length: 1.18, forwardAxis: '-z', upAxis: 'y', anchors: { grip: [0, 0, 0], muzzle: [0, 0.025, -0.92], scopeEye: [0, 0.084, -0.24] } }
     },
     props: {
       military_crate: { url: './models/props/military_crate.glb' },

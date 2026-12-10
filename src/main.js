@@ -28,44 +28,52 @@ const store = {
 
 /* ---------------- Niveles de Campaña y Arsenal Completo ---------------- */
 const LEVELS = [
-  { name: 'Práctica en el barrio', time: 'day', kills: 3, conc: 2, aimT: 4.8, idleT: [2.4, 4.0], civEvery: 8.5, civMax: 1, maxDist: 86, hitChance: 0.32, lives: 4, roles: [], parTime: 55 },
-  { name: 'Mañana tranquila', time: 'day', kills: 4, conc: 2, aimT: 4.1, idleT: [2.0, 3.4], civEvery: 6.5, civMax: 2, maxDist: 108, hitChance: 0.42, lives: 4, roles: [], parTime: 65 },
-  { name: 'Hora pico', time: 'day', kills: 5, conc: 3, aimT: 3.5, idleT: [1.6, 2.9], civEvery: 5.2, civMax: 2, maxDist: 135, hitChance: 0.52, lives: 3, roles: ['spotter'], parTime: 78 },
-  { name: 'Atardecer', time: 'dusk', kills: 6, conc: 3, aimT: 3.0, idleT: [1.3, 2.5], civEvery: 4.2, civMax: 3, maxDist: 170, hitChance: 0.62, lives: 3, roles: ['spotter', 'suppressor'], parTime: 92 },
-  { name: 'Toque de queda', time: 'night', kills: 8, conc: 3, aimT: 2.6, idleT: [1.1, 2.2], civEvery: 3.6, civMax: 4, maxDist: 999, hitChance: 0.70, lives: 3, roles: ['spotter', 'suppressor', 'suppressor'], parTime: 110 },
-  { name: 'La última noche', time: 'night', kills: 10, conc: 4, aimT: 2.2, idleT: [0.9, 1.9], civEvery: 3.0, civMax: 4, maxDist: 999, hitChance: 0.78, lives: 3, roles: ['spotter', 'spotter', 'suppressor', 'suppressor'], parTime: 130 }
+  { name: 'Práctica en el barrio', time: 'day', kills: 3, conc: 2, aimT: 4.8, idleT: [2.4, 4.0], civEvery: 8.5, civMax: 1, maxDist: 86, hitChance: 0.32, lives: 4, manualReloadDefault: false, roles: [], parTime: 55 },
+  { name: 'Mañana tranquila', time: 'day', kills: 4, conc: 2, aimT: 4.1, idleT: [2.0, 3.4], civEvery: 6.5, civMax: 2, maxDist: 108, hitChance: 0.42, lives: 4, manualReloadDefault: false, roles: [], parTime: 65 },
+  { name: 'Hora pico', time: 'day', kills: 5, conc: 3, aimT: 3.5, idleT: [1.6, 2.9], civEvery: 5.2, civMax: 2, maxDist: 135, hitChance: 0.52, lives: 3, manualReloadDefault: false, roles: ['spotter'], parTime: 78 },
+  { name: 'Atardecer', time: 'dusk', kills: 6, conc: 3, aimT: 3.0, idleT: [1.3, 2.5], civEvery: 4.2, civMax: 3, maxDist: 170, hitChance: 0.62, lives: 3, manualReloadDefault: true, roles: ['spotter', 'suppressor'], parTime: 92 },
+  { name: 'Toque de queda', time: 'night', kills: 8, conc: 3, aimT: 2.6, idleT: [1.1, 2.2], civEvery: 3.6, civMax: 4, maxDist: 999, hitChance: 0.70, lives: 3, manualReloadDefault: true, roles: ['spotter', 'suppressor', 'suppressor'], parTime: 110 },
+  { name: 'La última noche', time: 'night', kills: 10, conc: 4, aimT: 2.2, idleT: [0.9, 1.9], civEvery: 3.0, civMax: 4, maxDist: 999, hitChance: 0.78, lives: 3, manualReloadDefault: true, roles: ['spotter', 'spotter', 'suppressor', 'suppressor'], parTime: 130 }
 ];
 
 const WEAPONS = [
   {
     id: 'sniper', icon: '🎯', name: 'Francotirador', unlockLv: 1,
-    mag: 6, fireInterval: 0.62, reloadTime: 1.75, auto: false, spread: 0,
+    mag: 6, reserve: 12, fireInterval: 0.62, reloadTime: 1.75, auto: false,
+    spread: 0.00015, bloomPerShot: 0.002, maxBloom: 0.006, pitchKick: 0.030, yawKick: 0.004, moveMul: 0.92, swayBase: 0.0018,
+    dmgBody: 115, dmgHead: 220, effRange: 260,
     scopeFovVR: 4.8, scopeFovFlat: 6.2, recoilKick: 0.014,
     headPts: 150, bodyPts: 100, reticle: 'sniper',
-    desc: 'Cerrojo quirúrgico · Mira ×12 · 6 balas'
+    desc: 'Cerrojo quirúrgico · Mira ×12 · [V] Láser balístico · 6+12 balas'
   },
   {
     id: 'carbine', icon: '⚡', name: 'Carabina Táctica', unlockLv: 2,
-    mag: 18, fireInterval: 0.16, reloadTime: 1.35, auto: true, spread: 0.0018,
+    mag: 18, reserve: 36, fireInterval: 0.16, reloadTime: 1.35, auto: true,
+    spread: 0.0026, bloomPerShot: 0.0058, maxBloom: 0.028, pitchKick: 0.011, yawKick: 0.0065, moveMul: 1.0, swayBase: 0.0011,
+    dmgBody: 58, dmgHead: 145, effRange: 95,
     scopeFovVR: 8.2, scopeFovFlat: 11.5, recoilKick: 0.0055,
     headPts: 140, bodyPts: 100, reticle: 'carbine',
-    desc: 'Ráfaga veloz · Mira ACOG ×6 · 18 balas'
+    desc: 'ACOG ×6 · [V] Selector Ráfaga ×3 / Auto / Semi + láser · 18+36 balas'
   },
   {
     id: 'lmg', icon: '🔥', name: 'Ametralladora', unlockLv: 3,
-    mag: 45, fireInterval: 0.102, reloadTime: 2.15, auto: true, spread: 0.0048,
+    mag: 45, reserve: 90, fireInterval: 0.102, reloadTime: 2.15, auto: true,
+    spread: 0.011, bloomPerShot: 0.0095, maxBloom: 0.052, pitchKick: 0.015, yawKick: 0.012, moveMul: 0.84, swayBase: 0.0024,
+    dmgBody: 42, dmgHead: 115, effRange: 75,
     scopeFovVR: 11.5, scopeFovFlat: 16.5, recoilKick: 0.0038,
     headPts: 125, bodyPts: 100, reticle: 'lmg',
-    desc: 'Fuego automático continuo · Mira ×4 · 45 balas'
+    desc: 'Supresión + bípode auto · [V] Ventilar cañón / Turbo · 45+90 balas'
   },
   {
-    id: 'bazooka', icon: '🚀', name: 'Bazooka RPG', unlockLv: 4,
-    mag: 1, fireInterval: 0.85, reloadTime: 2.3, auto: false, spread: 0,
+    id: 'bazooka', icon: '🚀', name: 'Bazooka RPG-7', unlockLv: 4,
+    mag: 1, reserve: 3, fireInterval: 0.85, reloadTime: 2.3, auto: false,
+    spread: 0.001, bloomPerShot: 0, maxBloom: 0.002, pitchKick: 0.045, yawKick: 0.008, moveMul: 0.82, swayBase: 0.0026,
+    dmgBody: 200, dmgHead: 200, effRange: 200,
     rocket: true, blastRadius: 10.5,
     scopeFovVR: 9.8, scopeFovFlat: 13.8, recoilKick: 0.025,
     headPts: 130, bodyPts: 115, reticle: 'bazooka',
     warn: 'Radio 10.5m · ¡Ojo civiles!',
-    desc: 'Cohete explosivo en área · ¡Cuidado con civiles cercanos!'
+    desc: 'Cohete atraviesa vidrios · [V] Guiado láser SACLOS / Libre · 1+3 cohetes'
   },
   ...EXTRA_WEAPONS
 ];
@@ -92,7 +100,7 @@ renderer.xr.addEventListener('sessionstart', () => {
 const canvas = renderer.domElement;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 1100);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.04, 1100);
 camera.rotation.order = 'YXZ';
 const dolly = new THREE.Group();
 scene.add(dolly);
@@ -248,13 +256,44 @@ let streak = 0, currentRangeM = 0, currentWindMps = 0, rangefinderTick = 0;
 let scopeZoomFactor = 1.0, zoomStepLast = 4;
 let autoMrLightMul = 1.0;
 let baseExpSlider = 1.0, baseTempSlider = 0.0;
-let ammo = 6, reloading = false, reloadT = 0, fireCd = 0;
+let ammo = 6, reserveAmmo = 12, reloading = false, reloadT = 0, reloadDur = 1.75, activeReloadTried = false, fireCd = 0;
+const weaponInventory = new Map();
+let armorySlots = [];
+let armoryGrenadeRefills = 1;
+let grenadeCount = 3;
+let grenadeCharging = false, grenadeChargeT = 0;
+let vrHeldGrenade = null;
+const ctrlWorldHist = [[], []];
+let opsArmoryEnabled = !!store.get('vr.opsArmory', false);
+let manualReloadPref = ['auto', 'on', 'off'].includes(store.get('vr.manualReloadPref', 'auto')) ? store.get('vr.manualReloadPref', 'auto') : 'auto';
+let ammoAlertT = 0, lastEmptyToastT = -10;
+const weaponState = {
+  sniperLaser: true,
+  carbineMode: 'burst3',
+  carbineBurstLeft: 0,
+  carbineBurstCd: 0,
+  lmgHeat: 0,
+  lmgOverheated: false,
+  lmgOverheatT: 0,
+  lmgTurbo: false,
+  lmgBipod: false,
+  bazookaGuided: true,
+  mosinAp: false,
+  m28Focus: false,
+  waThermal: true,
+  perfectReloadBonus: false
+};
+let lastSuppressToastT = -10;
 let enemyTimer = 0, civTimer = 0, decoyTimer = 0, hurtT = 0, time = 0, slowMoT = 0, slowMoDur = 0, slowMoCd = 0, pendingVictoryT = 0;
 let roundShots = 0, roundHits = 0, roundDamageTaken = 0, roundDecoyBaited = 0, roundTime = 0, lastSpotterToastT = -10;
 let triggerHeldVR = false, mouseFireHeld = false, keyFireHeld = false, touchFireHeld = false;
 
 let decoyActiveT = 0, decoyCdT = 0;
 let breathHeld = false, breathStamina = 3.5, breathExhausted = false, heartPulseT = 0;
+let aimBloom = 0, vrRecoilPitch = 0, vrRecoilYaw = 0, playerMoveSpeed = 0;
+let sprintHeld = false, vrSprintActive = false, stepSfxT = 0;
+const playerCampPos = new THREE.Vector3();
+let playerCampTime = 0;
 
 /* ---------------- Telemetría de rendimiento (FPS / Draw Calls / Triángulos) ---------------- */
 let hudVisible = false;
@@ -277,6 +316,74 @@ let vrHelpHover = false;
 let sharedMapApi = null;
 let activeSharedMap = null;
 
+function isManualReloadDefault() {
+  return !!(activeOp ? activeOp.manualReloadDefault : L?.manualReloadDefault);
+}
+function isManualReloadActive() {
+  if (manualReloadPref === 'on') return true;
+  if (manualReloadPref === 'off') return false;
+  return isManualReloadDefault();
+}
+function isLimitedAmmoActive() {
+  return gameMode === 'camp' || (gameMode === 'ops' && opsArmoryEnabled);
+}
+function isCampaignArmoryActive() {
+  return isLimitedAmmoActive() && mode !== 'mr' && !activeSharedMap && !splatEnv.isActive() && !!world.state.armoryStation;
+}
+function shouldShowAmmoCorner() {
+  if (isManualReloadActive()) return true;
+  if (isLimitedAmmoActive() && (ammo <= 0 || reserveAmmo <= 0)) return true;
+  if (grenadeCharging || !!vrHeldGrenade) return true;
+  return false;
+}
+function ammoPairText() {
+  return isLimitedAmmoActive() ? `${ammo}/${reserveAmmo}` : `${ammo}/${W.mag}`;
+}
+function getWeaponSpecBadge(w = W) {
+  if (!w) return '';
+  switch (w.id) {
+    case 'sniper': return weaponState.sniperLaser ? 'LÁSER ON' : 'LÁSER OFF';
+    case 'carbine': return weaponState.carbineMode === 'burst3' ? 'RÁFAGA ×3' : weaponState.carbineMode === 'semi' ? 'SEMI +PREC' : 'FULL AUTO';
+    case 'lmg':
+      if (weaponState.lmgOverheated) return 'SOBRECALENT.';
+      return `${weaponState.lmgBipod ? 'BÍPODE · ' : ''}${weaponState.lmgTurbo ? 'TURBO 900' : 'ESTÁNDAR'} ${Math.round(weaponState.lmgHeat * 100)}%`;
+    case 'bazooka': return weaponState.bazookaGuided ? 'GUIADO LÁSER' : 'TIRO LIBRE';
+    case 'mosin': return weaponState.mosinAp ? 'BALA AP ×2' : 'ESTÁNDAR';
+    case 'm28': return weaponState.m28Focus ? 'OJO ÁRTICO' : 'SIN REFLEJO';
+    case 'wa2000': return weaponState.waThermal ? 'TÉRMICO ON' : 'ÓPTICA LÁSER';
+    default: return '';
+  }
+}
+function syncManualReloadUI() {
+  const selEl = $('manualReloadSel');
+  if (selEl) selEl.value = manualReloadPref;
+  const active = isManualReloadActive();
+  const def = isManualReloadDefault();
+  const hintEl = $('manualReloadHint');
+  if (hintEl) {
+    hintEl.textContent = manualReloadPref === 'auto'
+      ? (def ? 'Esta misión inicia en MANUAL (Nv 4+)' : 'Esta misión inicia en AUTOMÁTICA (Nv 1–3)')
+      : (active ? 'Forzada MANUAL en todos los niveles' : 'Forzada AUTOMÁTICA en todos los niveles');
+  }
+  const helpBtn = $('helpToggleReloadBtn');
+  if (helpBtn) {
+    helpBtn.textContent = active ? '🔄 Recarga: Manual (Desactivar)' : '🔄 Recarga: Automática (Activar manual)';
+  }
+}
+function setManualReloadPref(pref) {
+  manualReloadPref = pref === 'on' || pref === 'off' ? pref : 'auto';
+  store.set('vr.manualReloadPref', manualReloadPref);
+  syncManualReloadUI();
+  syncHudVisibility();
+  if (typeof updateAmmoCorner === 'function') updateAmmoCorner(true);
+  if (typeof drawAlertVR === 'function') drawAlertVR();
+}
+function toggleManualReloadInGame() {
+  const next = isManualReloadActive() ? 'off' : 'on';
+  setManualReloadPref(next);
+  toast(next === 'on' ? '🔄 Recarga manual ACTIVADA' : '🔄 Recarga automática ACTIVADA');
+}
+
 function updateHelpActionLabels() {
   const th = $('helpToggleHudBtn');
   if (th) th.textContent = hudVisible ? '👁️ HUD: Visible (Ocultar · H)' : '👁️ HUD: Oculto (Mostrar · H)';
@@ -288,6 +395,31 @@ function updateHelpActionLabels() {
   if (tt) tt.textContent = `🔄 Giro vista: ${vrTurnMul.toFixed(1)}×`;
   const tm = $('helpToggleMusicBtn');
   if (tm) tm.textContent = musicOn ? '🔊 Música: Sí (M)' : '🔇 Música: No (M)';
+  syncManualReloadUI();
+  syncOpsArmoryUI();
+}
+function syncOpsArmoryUI() {
+  const chk = $('opsArmoryCheck');
+  if (chk) chk.checked = opsArmoryEnabled;
+  const hb = $('helpToggleOpsArmoryBtn');
+  if (hb) hb.textContent = opsArmoryEnabled ? '📦 Armero Op. Esp.: Sí' : '📦 Armero Op. Esp.: No';
+}
+function setOpsArmoryEnabled(enabled) {
+  opsArmoryEnabled = !!enabled;
+  store.set('vr.opsArmory', opsArmoryEnabled);
+  syncOpsArmoryUI();
+  if (state === 'playing' && gameMode === 'ops') {
+    for (const wp of WEAPONS) {
+      if (!weaponInventory.has(wp.id)) {
+        weaponInventory.set(wp.id, { mag: wp.mag, reserve: wp.reserve ?? wp.mag * 2 });
+      }
+    }
+    weaponInventory.set(W.id, { mag: ammo, reserve: reserveAmmo });
+    populateArmoryRack();
+    updateHUD();
+    updateAmmoCorner(true);
+    if (typeof drawAlertVR === 'function') drawAlertVR();
+  }
 }
 
 const VR_TURN_PRESETS = [0.5, 0.7, 1.0, 1.4, 1.9, 2.5, 3.0];
@@ -320,12 +452,17 @@ function syncHudVisibility() {
   const playingOrHelp = state === 'playing' || state === 'help' || state === 'paused';
   const hideForScopeFlat = state === 'playing' && scoped;
   const hideForScopeVr = state === 'playing' && scopeRenderedActive;
+  const manualOn = shouldShowAmmoCorner();
   rifleHudMesh.visible = hudVisible && rifle.visible;
   panel.visible = inXr && (state === 'scan' || (state === 'playing' && hudVisible));
   vrHelpBtn.visible = inXr && playingOrHelp && !hideForScopeVr;
+  if (typeof vrAmmoCorner !== 'undefined') {
+    vrAmmoCorner.visible = inXr && state === 'playing' && manualOn && !hideForScopeVr;
+  }
   vrTechHud.visible = inXr && vrTechHudEnabled;
   if ($('hud')) $('hud').hidden = !(mode === 'flat' && playingOrHelp && hudVisible);
   if ($('topLeftBar')) $('topLeftBar').hidden = !(mode === 'flat' && playingOrHelp && !hideForScopeFlat);
+  if ($('ammoCorner')) $('ammoCorner').hidden = !(mode === 'flat' && state === 'playing' && manualOn);
   if ($('perfBadge')) $('perfBadge').hidden = !perfVisible;
   if ($('vrTechHudCheck')) $('vrTechHudCheck').checked = !!perfVisible;
   if ($('hintsCheck')) $('hintsCheck').checked = !!hintsEnabled;
@@ -563,13 +700,15 @@ function updateFlatScopeSvg(w) {
       <rect x="98.5" y="100" width="3" height="65" fill="#101216"/>
       <circle cx="100" cy="100" r="1.6" fill="#e8f4ff"/>`;
   } else if (r === 'noir_thermal') {
+    const thOn = weaponState.waThermal;
     svg.innerHTML = `
-      <rect x="84" y="84" width="32" height="32" fill="none" stroke="#5df2b8" stroke-width="1.3"/>
-      <line x1="20" y1="100" x2="82" y2="100" stroke="#5df2b8" stroke-width="1.4"/>
-      <line x1="118" y1="100" x2="180" y2="100" stroke="#5df2b8" stroke-width="1.4"/>
-      <line x1="100" y1="20" x2="100" y2="82" stroke="#5df2b8" stroke-width="1.4"/>
-      <line x1="100" y1="118" x2="100" y2="180" stroke="#5df2b8" stroke-width="1.4"/>
-      <circle cx="100" cy="100" r="1.8" fill="#5df2b8"/>`;
+      <rect x="84" y="84" width="32" height="32" fill="none" stroke="${thOn ? '#5df2b8' : '#d9b36a'}" stroke-width="1.3"/>
+      <line x1="20" y1="100" x2="82" y2="100" stroke="${thOn ? '#5df2b8' : '#d9b36a'}" stroke-width="1.4"/>
+      <line x1="118" y1="100" x2="180" y2="100" stroke="${thOn ? '#5df2b8' : '#d9b36a'}" stroke-width="1.4"/>
+      <line x1="100" y1="20" x2="100" y2="82" stroke="${thOn ? '#5df2b8' : '#d9b36a'}" stroke-width="1.4"/>
+      <line x1="100" y1="118" x2="100" y2="180" stroke="${thOn ? '#5df2b8' : '#d9b36a'}" stroke-width="1.4"/>
+      <text x="100" y="34" text-anchor="middle" fill="${thOn ? '#5df2b8' : '#d9b36a'}" font-size="6.4" font-family="monospace">${thOn ? 'TÉRMICO ON [V]' : 'ÓPTICA LÁSER [V]'}</text>
+      <circle cx="100" cy="100" r="1.8" fill="${thOn ? '#5df2b8' : '#d9b36a'}"/>`;
   } else if (r === 'carbine') {
     svg.innerHTML = `
       <line x1="18" y1="100" x2="80" y2="100" stroke="rgba(0,0,0,.85)" stroke-width="1.1"/>
@@ -585,14 +724,15 @@ function updateFlatScopeSvg(w) {
       <line x1="100" y1="125" x2="100" y2="144" stroke="#ff5a36" stroke-width="1.8"/>
       <circle cx="100" cy="100" r="2.2" fill="#ff5a36"/>`;
   } else if (r === 'bazooka') {
+    const gTxt = weaponState.bazookaGuided ? 'GUIADO LÁSER SACLOS [V] · CUIDADO CIVILES' : 'TIRO LIBRE [V] · CUIDADO CIVILES';
     svg.innerHTML = `
       <circle cx="100" cy="100" r="54" fill="rgba(226,81,61,.05)" stroke="rgba(255,105,60,.9)" stroke-width="1.8" stroke-dasharray="6 4"/>
-      <text x="100" y="41" text-anchor="middle" fill="#ff8675" font-size="6.2" font-family="monospace">RADIO EXPLOSIVO · CUIDADO CIVILES</text>
+      <text x="100" y="41" text-anchor="middle" fill="#ff8675" font-size="6.0" font-family="monospace">${gTxt}</text>
       <line x1="20" y1="100" x2="180" y2="100" stroke="rgba(0,0,0,.85)" stroke-width="1.2"/>
       <line x1="100" y1="48" x2="100" y2="178" stroke="rgba(0,0,0,.85)" stroke-width="1.2"/>
       <line x1="92" y1="116" x2="108" y2="116" stroke="rgba(0,0,0,.85)" stroke-width="1.2"/>
       <line x1="94" y1="130" x2="106" y2="130" stroke="rgba(0,0,0,.85)" stroke-width="1.2"/>
-      <circle cx="100" cy="100" r="2.3" fill="#e2513d"/>`;
+      <circle cx="100" cy="100" r="2.3" fill="${weaponState.bazookaGuided ? '#ffa82a' : '#e2513d'}"/>`;
   } else {
     svg.innerHTML = `
       <line x1="0" y1="100" x2="200" y2="100" stroke="rgba(0,0,0,.88)" stroke-width="0.9"/>
@@ -612,6 +752,37 @@ for (const w of WEAPONS) {
   weaponModels[w.id] = mdl;
   rifle.add(mdl);
 }
+const bazookaWarheadNode = weaponModels.bazooka?.getObjectByName('warhead') || null;
+const muzzleHeatRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.022, 0.006, 8, 16),
+  new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+);
+muzzleHeatRing.position.set(0, 0.022, -0.80);
+muzzleHeatRing.visible = false;
+rifle.add(muzzleHeatRing);
+
+// Láser táctico compartido para armas con módulo láser (2 draw calls)
+const weaponLaserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -10)]);
+const weaponLaserMat = new THREE.LineBasicMaterial({
+  color: 0xff2b2b,
+  transparent: true,
+  opacity: 0.72,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  fog: false
+});
+const weaponLaserLine = new THREE.Line(weaponLaserGeo, weaponLaserMat);
+weaponLaserLine.frustumCulled = false;
+weaponLaserLine.visible = false;
+scene.add(weaponLaserLine);
+
+const weaponLaserDot = new THREE.Mesh(
+  new THREE.SphereGeometry(0.028, 8, 8),
+  new THREE.MeshBasicMaterial({ color: 0xff4b4b, transparent: true, opacity: 0.92, depthWrite: false, fog: false })
+);
+weaponLaserDot.frustumCulled = false;
+weaponLaserDot.visible = false;
+scene.add(weaponLaserDot);
 
 // Tubo óptico compartido para visor en VR/MR
 {
@@ -634,12 +805,13 @@ rifle.add(scopeCam);
 const lensMat = new THREE.ShaderMaterial({
   uniforms: {
     tRT: { value: scopeRT.texture }, tVid: { value: null }, useVid: { value: 0 }, activeAim: { value: 0 },
+    thermalMode: { value: 0 },
     eyeOffset: { value: new THREE.Vector2(0, 0) },
     M: { value: new THREE.Matrix3() }, tanS: { value: Math.tan(2.5 * D2R) }, tanCam: { value: new THREE.Vector2(1, 1) }
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: [
-    'uniform sampler2D tRT; uniform sampler2D tVid; uniform float useVid; uniform float activeAim; uniform vec2 eyeOffset; uniform mat3 M; uniform float tanS; uniform vec2 tanCam;',
+    'uniform sampler2D tRT; uniform sampler2D tVid; uniform float useVid; uniform float activeAim; uniform float thermalMode; uniform vec2 eyeOffset; uniform mat3 M; uniform float tanS; uniform vec2 tanCam;',
     'varying vec2 vUv;',
     'void main(){',
     '  float rimD=length(vUv-0.5);',
@@ -655,6 +827,14 @@ const lensMat = new THREE.ShaderMaterial({
     '    if(d.z<-0.01){ vec2 p=d.xy/(-d.z); vec2 uv=vec2(0.5+p.x/tanCam.x*0.5,0.5+p.y/tanCam.y*0.5);',
     '      if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0) bg=texture2D(tVid,uv).rgb; }',
     '    col=mix(bg,v.rgb,v.a);',
+    '  }',
+    '  if(thermalMode>0.5){',
+    '    float lum=dot(col, vec3(0.299,0.587,0.114));',
+    '    float warmth=clamp((col.r - col.g)*1.9 + max(0.0, col.r - 0.65)*0.9, 0.0, 1.0);',
+    '    float coolth=clamp((col.b - col.r)*1.6, 0.0, 1.0);',
+    '    vec3 coldBg=mix(vec3(0.02,0.09,0.08), vec3(0.10,0.34,0.28), smoothstep(0.05,0.85,lum));',
+    '    col=mix(coldBg, vec3(0.22,0.78,1.0), coolth*0.85);',
+    '    col=mix(col, vec3(1.0,0.52,0.12), warmth);',
     '  }',
     '  float eb=length((vUv-0.5)-eyeOffset*0.65);',
     '  float vig=1.0-smoothstep(0.36,0.53,eb);',
@@ -694,7 +874,8 @@ function drawRifleHud() {
   const zoomStr = `${scopeZoomFactor.toFixed(1)}x`;
   const windStr = Math.abs(currentWindMps) < 0.2 ? '0.0' : `${currentWindMps > 0 ? '+' : ''}${currentWindMps.toFixed(1)}`;
   const o2 = Math.round((breathStamina / 3.5) * 10);
-  const key = `${distB}|${zoomStr}|${windStr}|${ammo}|${reloading ? 1 : 0}|${o2}|${streak}`;
+  const specBadge = getWeaponSpecBadge(W);
+  const key = `${distB}|${zoomStr}|${windStr}|${ammo}|${reloading ? 1 : 0}|${o2}|${streak}|${W.id}|${specBadge}`;
   if (key === lastRifleHudKey) return;
   lastRifleHudKey = key;
 
@@ -706,17 +887,19 @@ function drawRifleHud() {
   g.strokeRect(2, 2, 252, 140);
 
   const mono = '"IBM Plex Mono", ui-monospace, monospace';
-  g.font = `700 26px ${mono}`;
-  g.fillStyle = '#5dd39e';
-  g.fillText(`DIST ${distB}`, 14, 34);
-  g.fillStyle = '#d9b36a';
   g.font = `700 22px ${mono}`;
-  g.fillText(`ZOOM ${zoomStr}`, 14, 64);
+  g.fillStyle = '#5dd39e';
+  g.fillText(`DIST ${distB}`, 14, 30);
+  g.fillStyle = '#d9b36a';
+  g.font = `700 18px ${mono}`;
+  g.fillText(`ZOOM ${zoomStr} · V ${windStr}`, 14, 56);
   g.fillStyle = '#9cc4ff';
-  g.fillText(`VIENTO ${windStr}`, 14, 92);
+  g.font = `700 16px ${mono}`;
+  g.fillText(specBadge.slice(0, 18), 14, 84);
 
-  g.fillStyle = reloading ? '#ff7b66' : '#ece6d6';
-  g.fillText(reloading ? 'REC...' : `BALAS ${ammo}/${W.mag}`, 14, 124);
+  g.font = `700 22px ${mono}`;
+  g.fillStyle = reloading ? '#5dd39e' : ammo <= 0 ? '#ff6f5c' : '#ece6d6';
+  g.fillText(reloading ? 'RECARG...' : `BALAS ${ammoPairText()} 💣${grenadeCount}`, 14, 122);
 
   // Barra O2 pulmonar vertical al borde derecho
   g.fillStyle = 'rgba(255,255,255,0.14)';
@@ -731,6 +914,85 @@ const muzzle = new THREE.Object3D();
 muzzle.position.set(0, 0.008, -0.96);
 rifle.add(muzzle);
 let recoil = 0;
+
+function syncWeaponAttachments() {
+  if (bazookaWarheadNode) {
+    bazookaWarheadNode.visible = ammo > 0 && !reloading;
+  }
+  if (muzzleHeatRing) {
+    const hot = W.id === 'lmg' && weaponState.lmgHeat > 0.35;
+    muzzleHeatRing.visible = hot;
+    if (hot) {
+      const k = Math.min(1, (weaponState.lmgHeat - 0.35) / 0.65);
+      muzzleHeatRing.material.opacity = 0.25 + k * 0.72;
+      muzzleHeatRing.material.color.setHex(weaponState.lmgOverheated ? 0xff3b20 : 0xff8a2b);
+    }
+  }
+}
+
+const _laserOrig = new THREE.Vector3();
+const _laserDir = new THREE.Vector3();
+const _laserEnd = new THREE.Vector3();
+function updateWeaponLaser() {
+  let activeColor = 0;
+  if (state === 'playing') {
+    if (W.id === 'sniper' && weaponState.sniperLaser) activeColor = 0xff2b2b;
+    else if (W.id === 'carbine' && weaponState.carbineMode !== 'auto') activeColor = 0x38ff7a;
+    else if (W.id === 'bazooka' && weaponState.bazookaGuided) activeColor = 0xffa82a;
+    else if (W.id === 'wa2000' && !weaponState.waThermal) activeColor = 0x44f2b0;
+  }
+  if (!activeColor) {
+    weaponLaserLine.visible = false;
+    weaponLaserDot.visible = false;
+    return;
+  }
+
+  const inXr = renderer.xr.isPresenting;
+  if (inXr) {
+    if (!rifle.visible) {
+      weaponLaserLine.visible = false;
+      weaponLaserDot.visible = false;
+      return;
+    }
+    muzzle.getWorldPosition(_laserOrig);
+    scopeCam.getWorldDirection(_laserDir);
+  } else {
+    camera.getWorldPosition(_laserOrig);
+    camera.getWorldDirection(_laserDir);
+  }
+
+  coverRay.set(_laserOrig, _laserDir);
+  coverRay.far = 360;
+  const hits = coverRay.intersectObjects(rayList, false);
+  let hitPt = null;
+  for (const h of hits) {
+    if (h.object.userData?.breakableGlass) continue;
+    hitPt = h.point;
+    break;
+  }
+  if (hitPt) _laserEnd.copy(hitPt);
+  else _laserEnd.copy(_laserOrig).addScaledVector(_laserDir, 220);
+
+  weaponLaserMat.color.setHex(activeColor);
+  weaponLaserDot.material.color.setHex(activeColor);
+  weaponLaserDot.position.copy(_laserEnd);
+  const dotScale = Math.max(0.7, Math.min(3.4, _laserEnd.distanceTo(_laserOrig) * 0.018));
+  weaponLaserDot.scale.setScalar(dotScale);
+  weaponLaserDot.visible = !!hitPt;
+
+  if (!inXr && scoped) {
+    weaponLaserLine.visible = false;
+  } else {
+    if (!inXr) {
+      _laserOrig.set(0.16, -0.11, -0.35).applyMatrix4(camera.matrixWorld);
+    }
+    const posAttr = weaponLaserGeo.attributes.position;
+    posAttr.setXYZ(0, _laserOrig.x, _laserOrig.y, _laserOrig.z);
+    posAttr.setXYZ(1, _laserEnd.x, _laserEnd.y, _laserEnd.z);
+    posAttr.needsUpdate = true;
+    weaponLaserLine.visible = true;
+  }
+}
 
 function setScopeFov(f) {
   scopeCam.fov = f;
@@ -772,7 +1034,9 @@ function applyWeaponVisuals() {
   retMat.needsUpdate = true;
   setScopeFov(mode === 'mr' ? Math.max(7.5, W.scopeFovVR) : W.scopeFovVR);
   updateFlatScopeSvg(W);
+  syncWeaponAttachments();
   drawRifleHud();
+  if (typeof updateAmmoCorner === 'function') updateAmmoCorner(true);
 }
 
 /* ---------------- HUD VR: Muñeca, Radio, Boss y Cartel Central ---------------- */
@@ -805,6 +1069,141 @@ vrHelpBtn.renderOrder = 994;
 vrHelpBtn.frustumCulled = false;
 vrHelpBtn.visible = false;
 camera.add(vrHelpBtn);
+
+const vrAmmoCanvas = document.createElement('canvas');
+vrAmmoCanvas.width = 360;
+vrAmmoCanvas.height = 172;
+const vrAmmoTex = new THREE.CanvasTexture(vrAmmoCanvas);
+vrAmmoTex.colorSpace = THREE.SRGBColorSpace;
+const vrAmmoCorner = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.185, 0.088),
+  new THREE.MeshBasicMaterial({ map: vrAmmoTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
+);
+vrAmmoCorner.position.set(0.27, 0.24, -0.90);
+vrAmmoCorner.lookAt(0, 0, 0);
+vrAmmoCorner.renderOrder = 994;
+vrAmmoCorner.frustumCulled = false;
+vrAmmoCorner.visible = false;
+camera.add(vrAmmoCorner);
+let lastAmmoCornerKey = '';
+
+function updateAmmoCorner(force = false) {
+  const manualOn = shouldShowAmmoCorner();
+  const inXr = renderer.xr.isPresenting;
+  const spec = getWeaponSpecBadge(W);
+  const lowThresh = Math.max(1, Math.ceil(W.mag * 0.25));
+  const isEmpty = ammo <= 0;
+  const isDry = isLimitedAmmoActive() && isEmpty && reserveAmmo <= 0;
+  const isLow = !isEmpty && ammo <= lowThresh;
+  const prog = reloading ? Math.max(0, Math.min(1, 1 - reloadT / Math.max(0.01, reloadDur))) : ammo / Math.max(1, W.mag);
+  const progQ = Math.round(prog * 40);
+  const pulseOn = isEmpty && Math.floor(time * 3.2) % 2 === 0;
+  const resTag = isLimitedAmmoActive() ? `+${reserveAmmo}` : `/${W.mag}`;
+  const vrGrenSt = vrHeldGrenade ? (vrHeldGrenade.pinPulled ? 2 : 1) : 0;
+  const key = `${manualOn ? 1 : 0}|${inXr ? 1 : 0}|${state}|${W.id}|${ammo}${resTag}|${grenadeCount}|${vrGrenSt}|${reloading ? 1 : 0}|${progQ}|${spec}|${pulseOn ? 1 : 0}|${ammoAlertT > 0 ? 1 : 0}|${weaponState.perfectReloadBonus ? 1 : 0}`;
+
+  if ($('ammoCorner')) {
+    const el = $('ammoCorner');
+    el.hidden = !(mode === 'flat' && state === 'playing' && manualOn);
+    if (!el.hidden && (force || key !== lastAmmoCornerKey)) {
+      el.classList.toggle('empty', isEmpty && !reloading);
+      el.classList.toggle('low', isLow && !reloading);
+      el.classList.toggle('reloading', reloading);
+      const statusTxt = reloading
+        ? (!activeReloadTried && prog >= 0.42 && prog <= 0.72 ? '⚡ ¡PULSÁ [R] AHORA!' : 'RECARGANDO…')
+        : isDry
+          ? '¡SIN RESERVA! ARMERO'
+          : isEmpty
+            ? '¡SIN BALAS! RECARGÁ [R]'
+            : isLow
+              ? 'POCAS BALAS · [R]'
+              : weaponState.perfectReloadBonus
+                ? '⚡ RECARGA PERFECTA'
+                : `💣 ×${grenadeCount} [G]`;
+      const barPct = Math.round(prog * 100);
+      el.innerHTML = `
+        <div class="ac-top"><span>${W.icon} ${W.name.slice(0, 14)}</span><span class="ac-spec">${spec}</span></div>
+        <div class="ac-main"><span class="ac-count">${ammo}<small style="font-size:15px;color:var(--dim)">${resTag}</small></span><span class="ac-state">${statusTxt}</span></div>
+        <div class="ac-bar"><div class="ac-fill" style="width:${barPct}%"></div>${reloading && !activeReloadTried ? '<div class="ac-sweet"></div>' : ''}</div>`;
+    }
+  }
+
+  vrAmmoCorner.visible = inXr && state === 'playing' && manualOn && !scopeRenderedActive;
+  if (vrAmmoCorner.visible && (force || key !== lastAmmoCornerKey)) {
+    const g = vrAmmoCanvas.getContext('2d');
+    const Wd = 360, Hd = 172;
+    g.fillStyle = isEmpty && !reloading ? (pulseOn ? '#3b0b0b' : '#24080a') : '#080c14';
+    g.fillRect(0, 0, Wd, Hd);
+    g.strokeStyle = reloading ? '#5dd39e' : isEmpty ? '#ff5b47' : isLow ? '#ffb35c' : '#d9b36a';
+    g.lineWidth = isEmpty && !reloading ? 6 : 4;
+    g.strokeRect(3, 3, Wd - 6, Hd - 6);
+
+    const mono = '"IBM Plex Mono", ui-monospace, monospace';
+    const disp = '"Big Shoulders Stencil Display", Impact, sans-serif';
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#d9b36a';
+    g.font = `700 18px ${mono}`;
+    g.fillText(`${W.icon} ${W.name.toUpperCase().slice(0, 13)}`, 14, 30);
+
+    g.textAlign = 'right';
+    g.fillStyle = '#9ef5cb';
+    g.font = `700 15px ${mono}`;
+    g.fillText(spec.slice(0, 15), Wd - 14, 30);
+
+    g.textAlign = 'left';
+    g.fillStyle = isEmpty && !reloading ? '#ff8675' : '#ece6d6';
+    g.font = `900 58px ${disp}`;
+    g.fillText(`${ammo}${resTag}`, 14, 94);
+
+    g.textAlign = 'right';
+    g.font = `700 18px ${mono}`;
+    g.fillStyle = vrGrenSt === 2 ? '#ff6f5c' : vrGrenSt === 1 ? '#6ec6ff' : reloading ? '#9ef5cb' : isEmpty ? '#ff8675' : isLow ? '#ffb35c' : '#5dd39e';
+    const stLine = vrGrenSt === 2
+      ? '¡GRANADA ARMADA!'
+      : vrGrenSt === 1
+        ? 'SEGURO PUESTO'
+        : reloading
+          ? 'RECARGANDO…'
+          : isDry
+            ? 'ANDÁ AL ARMERO'
+            : isEmpty
+              ? '¡RECARGAR! [A]'
+              : `💣×${grenadeCount} · LISTO`;
+    g.fillText(stLine, Wd - 14, 86);
+
+    // Barra inferior + zona dorada de recarga activa
+    g.fillStyle = 'rgba(255,255,255,0.14)';
+    g.fillRect(14, 114, Wd - 28, 18);
+    if (reloading && !activeReloadTried) {
+      g.fillStyle = 'rgba(255,222,110,0.42)';
+      g.fillRect(14 + (Wd - 28) * 0.42, 114, (Wd - 28) * 0.30, 18);
+    }
+    g.fillStyle = reloading ? '#5dd39e' : isEmpty ? '#e2513d' : isLow ? '#ffb35c' : '#d9b36a';
+    g.fillRect(14, 114, Math.max(0, (Wd - 28) * prog), 18);
+
+    g.textAlign = 'left';
+    g.fillStyle = '#98a0ae';
+    g.font = `600 15px ${mono}`;
+    g.fillText(
+      vrGrenSt === 2
+        ? 'SOLTÁ GATILLO PARA LANZAR'
+        : vrGrenSt === 1
+          ? 'PULSÁ [GRIP] PARA SACAR SEGURO'
+          : reloading
+            ? (!activeReloadTried ? 'PULSÁ [A] EN ZONA DORADA' : 'COMPLETANDO RECARGA')
+            : isDry
+              ? 'CAMBIÁ DE ARMA EN EL ARMERO'
+              : isEmpty
+                ? 'PULSÁ [A] O ACERCÁ MANO + GRIP'
+                : `GRANADA: GATILLO + [GRIP] · 💣×${grenadeCount}`,
+      14,
+      154
+    );
+    vrAmmoTex.needsUpdate = true;
+  }
+  lastAmmoCornerKey = key;
+}
 
 function drawVrHelpBtn() {
   const isOpen = state === 'help' || state === 'paused';
@@ -1114,6 +1513,25 @@ function getHintText(hint, dev) {
         ? 'Tocá [POSTURA] hasta «Cuerpo a tierra»'
         : 'Presioná [Z] (cuerpo a tierra) o [C] (agachado)';
     desc = 'Permite disparar casi totalmente cubierto por el parapeto.';
+  } else if (kind === 'armory') {
+    if (gameMode !== 'camp') {
+      title = 'Mesa táctica';
+      action = 'En Campaña Urbana permite dejar tu arma y agarrar otra';
+      desc = 'Cada arma conserva sus balas restantes al apoyarla en la mesa.';
+    } else {
+      const slot = getNearestArmorySlot();
+      const inv = slot ? weaponInventory.get(slot.weapon.id) : null;
+      const wLabel = slot ? `${slot.weapon.icon} ${slot.weapon.name} (${inv ? inv.mag + '+' + inv.reserve : ''})` : 'otra arma';
+      title = 'Armero táctico';
+      action = dev === 'vr'
+        ? `Apretá [B] o Grip cerca para cambiar por ${wLabel}`
+        : dev === 'touch'
+          ? `Tocá [ARMA] para cambiar por ${wLabel}`
+          : `Presioná [F] o [Q] para cambiar por ${wLabel}`;
+      desc = armoryGrenadeRefills > 0
+        ? 'Dejás tu arma actual acá y recargás +2 granadas si te faltan.'
+        : 'Dejás tu arma actual con su munición restante y agarrás otra.';
+    }
   }
   return { title, tag, action, desc };
 }
@@ -1299,7 +1717,7 @@ function updateObjectHints() {
   }
 }
 
-const HUD_OVERLAY_MESHES = [hurtSphere, toastMesh, alertMesh, vrTechHud, panel, rifleHudMesh, vrHelpBtn, vrLaserLine, vrLaserDot, infoBadgeInst, vrInfoCard];
+const HUD_OVERLAY_MESHES = [hurtSphere, toastMesh, alertMesh, vrTechHud, panel, rifleHudMesh, vrHelpBtn, vrAmmoCorner, vrLaserLine, vrLaserDot, infoBadgeInst, vrInfoCard, weaponLaserLine, weaponLaserDot];
 
 function setHudOverlaysHidden(hide) {
   for (const m of HUD_OVERLAY_MESHES) {
@@ -1312,10 +1730,40 @@ function setHudOverlaysHidden(hide) {
   }
 }
 
+const _thermalBackup = new Map();
+const _thermalEnemyEmissive = new THREE.Color(0xff4014);
+const _thermalCivEmissive = new THREE.Color(0x1888cc);
+function setThermalTargetsHighlight(enabled) {
+  if (!enabled) {
+    if (_thermalBackup.size === 0) return;
+    for (const [mat, prev] of _thermalBackup.entries()) {
+      mat.emissive.copy(prev.emissive);
+      mat.emissiveIntensity = prev.intensity;
+    }
+    _thermalBackup.clear();
+    return;
+  }
+  for (const t of targets) {
+    if (!t.fig || !t.fig.visible || t.type === 'decoy') continue;
+    const isHostile = t.type === 'enemy' || t.type === 'ace';
+    t.fig.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      const m = o.material;
+      if (m.visible === false || !m.emissive) return;
+      if (!_thermalBackup.has(m)) {
+        _thermalBackup.set(m, { emissive: m.emissive.clone(), intensity: m.emissiveIntensity ?? 1 });
+      }
+      m.emissive.copy(isHostile ? _thermalEnemyEmissive : _thermalCivEmissive);
+      m.emissiveIntensity = isHostile ? 1.35 : 0.65;
+    });
+  }
+}
+
 function renderScope(eyeVec) {
   if (!rifle.parent || !rifle.visible) {
     scopeRenderedActive = false;
     lensMat.uniforms.activeAim.value = 0;
+    lensMat.uniforms.thermalMode.value = 0;
     return false;
   }
   const distToEye = scopeCam.getWorldPosition(V2).distanceTo(eyeVec);
@@ -1323,6 +1771,7 @@ function renderScope(eyeVec) {
   if (!aimingNow) {
     scopeRenderedActive = false;
     lensMat.uniforms.activeAim.value = 0;
+    lensMat.uniforms.thermalMode.value = 0;
     return false;
   }
 
@@ -1336,6 +1785,8 @@ function renderScope(eyeVec) {
     THREE.MathUtils.clamp((localEye.y / zDist) * braceDamp, -0.35, 0.35)
   );
 
+  const isThermal = W.id === 'wa2000' && weaponState.waThermal;
+  lensMat.uniforms.thermalMode.value = isThermal ? 1.0 : 0.0;
   scopeRenderedActive = true;
   lensMat.uniforms.activeAim.value = 1;
   const xr = renderer.xr;
@@ -1347,14 +1798,19 @@ function renderScope(eyeVec) {
   const prevRifleHud = rifleHudMesh.visible;
   rifleHudMesh.visible = false;
   world.setScopePassMode(true);
-  renderer.setRenderTarget(scopeRT);
-  renderer.render(scene, scopeCam);
-  renderer.setRenderTarget(prev);
-  world.setScopePassMode(false);
-  lens.visible = true;
-  ret.visible = true;
-  rifleHudMesh.visible = prevRifleHud;
-  xr.enabled = en;
+  if (isThermal) setThermalTargetsHighlight(true);
+  try {
+    renderer.setRenderTarget(scopeRT);
+    renderer.render(scene, scopeCam);
+  } finally {
+    if (isThermal) setThermalTargetsHighlight(false);
+    renderer.setRenderTarget(prev);
+    world.setScopePassMode(false);
+    lens.visible = true;
+    ret.visible = true;
+    rifleHudMesh.visible = prevRifleHud;
+    xr.enabled = en;
+  }
   return true;
 }
 
@@ -1619,6 +2075,9 @@ function spawn(type, prePickedSlot = null, persistent = false, role = 'sniper', 
     state: persistent ? 'cover' : 'in',
     t: 0,
     dur: 0,
+    hp: 100,
+    maxHp: 100,
+    flinchT: 0,
     burstLeft: 0,
     burstCd: 0,
     ht: parts.ht,
@@ -1710,6 +2169,12 @@ function updateTargets(dt) {
 
   for (const t of targets.slice()) {
     t.t += dt;
+    if (t.flinchT > 0) {
+      t.flinchT = Math.max(0, t.flinchT - dt);
+      t.fig.rotation.x = -0.22 * (t.flinchT / 0.35);
+    } else if (t.state !== 'dead') {
+      t.fig.rotation.x = 0;
+    }
     if (t.mixer && t.state !== 'cover') t.mixer.update(dt);
     if (t.rootLock?.hipsBone && t.state !== 'cover') {
       t.rootLock.hipsBone.position.x = t.rootLock.restHipsX;
@@ -1796,7 +2261,8 @@ function updateTargets(dt) {
             sfx.spotterPing(targetPos(t));
           } else {
             const rawAim = t.type === 'ace' && aceState ? aceState.def.aimT : t.role === 'suppressor' ? L.aimT * 0.85 : L.aimT;
-            t.dur = boosted ? rawAim * 0.58 : rawAim;
+            const noGlintMul = W.id === 'm28' ? 1.30 : 1.0;
+            t.dur = (boosted ? rawAim * 0.58 : rawAim) * noGlintMul;
             sfx.cock(targetPos(t));
           }
         } else {
@@ -1815,6 +2281,12 @@ function updateTargets(dt) {
       t.fig.rotation.y += (targetYaw - t.fig.rotation.y) * Math.min(1, dt * 8.5);
       const aimPitch = THREE.MathUtils.clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.55);
       if (t.gun) t.gun.rotation.set(aimPitch, -0.14, 0);
+
+      if (W.id === 'sniper' && weaponState.sniperLaser && weaponLaserDot.visible && t.type === 'enemy') {
+        if (weaponLaserDot.position.distanceTo(targetPos(t)) < 1.5) {
+          t.t += dt * 0.15;
+        }
+      }
 
       const isShadowAmbush = t.stanceMode === 'shadow_ambush';
       const showGlint = !isShadowAmbush || t.t >= t.dur * 0.35;
@@ -1910,6 +2382,374 @@ const spriteAddPool = [];
 const spriteNormPool = [];
 const transientLines = [];
 const rockets = [];
+const grenades = [];
+
+const _grenBodyGeo = new THREE.SphereGeometry(0.046, 12, 9);
+_grenBodyGeo.scale(0.85, 1.15, 0.85);
+const _grenCapGeo = new THREE.CylinderGeometry(0.017, 0.019, 0.028, 8);
+const _grenSpoonGeo = new THREE.BoxGeometry(0.015, 0.056, 0.008);
+const _grenLedGeo = new THREE.SphereGeometry(0.012, 6, 6);
+const GRENADE_GLASS_BREAK_SPEED = 4.5;
+const _grenPinGeo = new THREE.TorusGeometry(0.014, 0.0032, 6, 12);
+const _grenBodyMat = new THREE.MeshStandardMaterial({ color: 0x3b4d32, roughness: 0.55, metalness: 0.25 });
+const _grenCapMat = new THREE.MeshStandardMaterial({ color: 0x9aa3a8, roughness: 0.35, metalness: 0.78 });
+const _grenPinMat = new THREE.MeshStandardMaterial({ color: 0xe6c86e, roughness: 0.3, metalness: 0.85 });
+
+function makeGrenadeMesh() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(_grenBodyGeo, _grenBodyMat);
+  const cap = new THREE.Mesh(_grenCapGeo, _grenCapMat);
+  cap.position.y = 0.054;
+  const spoon = new THREE.Mesh(_grenSpoonGeo, _grenCapMat);
+  spoon.position.set(0.028, 0.025, 0);
+  spoon.rotation.z = -0.18;
+  const pinRing = new THREE.Mesh(_grenPinGeo, _grenPinMat);
+  pinRing.position.set(-0.02, 0.056, 0);
+  pinRing.rotation.y = Math.PI / 2;
+  const led = new THREE.Mesh(_grenLedGeo, new THREE.MeshBasicMaterial({ color: 0xff2b20, fog: false }));
+  led.position.set(0, 0.072, 0);
+  led.name = 'led';
+  g.add(body, cap, spoon, pinRing, led);
+  return { grp: g, led, pinRing };
+}
+
+const heldGrenadeObj = makeGrenadeMesh();
+const heldGrenadeMesh = heldGrenadeObj.grp;
+heldGrenadeMesh.visible = false;
+scene.add(heldGrenadeMesh);
+
+const GREN_ARC_PTS = 24;
+const grenadeArcGeo = new THREE.BufferGeometry().setFromPoints(
+  Array.from({ length: GREN_ARC_PTS }, () => new THREE.Vector3())
+);
+const grenadeArcLine = new THREE.Line(
+  grenadeArcGeo,
+  new THREE.LineBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false, fog: false })
+);
+grenadeArcLine.frustumCulled = false;
+grenadeArcLine.renderOrder = 990;
+grenadeArcLine.visible = false;
+scene.add(grenadeArcLine);
+
+const grenadeLandingRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.45, 0.58, 24),
+  new THREE.MeshBasicMaterial({ color: 0xff9a3d, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false, fog: false })
+);
+grenadeLandingRing.rotation.x = -Math.PI / 2;
+grenadeLandingRing.renderOrder = 990;
+grenadeLandingRing.visible = false;
+scene.add(grenadeLandingRing);
+HUD_OVERLAY_MESHES.push(grenadeArcLine, grenadeLandingRing, heldGrenadeMesh);
+
+function hideGrenadePreview() {
+  grenadeArcLine.visible = false;
+  grenadeLandingRing.visible = false;
+}
+
+const _gPrevP = new THREE.Vector3();
+const _gPrevNext = new THREE.Vector3();
+const _gPrevV = new THREE.Vector3();
+const _gPrevDir = new THREE.Vector3();
+const _gPrevNrm = new THREE.Vector3();
+function updateGrenadePreview(origin, velocity, armed = true) {
+  _gPrevP.copy(origin);
+  _gPrevV.copy(velocity);
+  grenadeArcLine.material.color.setHex(armed ? 0xff7a35 : 0x7cc8f0);
+  grenadeArcLine.material.opacity = armed ? 0.88 : 0.45;
+  grenadeLandingRing.material.color.setHex(armed ? 0xff7a35 : 0x7cc8f0);
+  grenadeLandingRing.material.opacity = armed ? 0.78 : 0.4;
+  const posAttr = grenadeArcGeo.attributes.position;
+  const stepDt = 0.07;
+  let landed = false;
+  let bouncedOnce = false;
+  let landPt = null;
+  for (let i = 0; i < GREN_ARC_PTS; i++) {
+    posAttr.setXYZ(i, _gPrevP.x, _gPrevP.y, _gPrevP.z);
+    if (!landed) {
+      _gPrevV.y -= 9.81 * stepDt;
+      _gPrevV.multiplyScalar(1 - 0.12 * stepDt);
+      _gPrevNext.copy(_gPrevP).addScaledVector(_gPrevV, stepDt);
+      const seg = _gPrevDir.subVectors(_gPrevNext, _gPrevP);
+      const len = seg.length();
+      let hitSurface = false;
+      if (len > 0.01) {
+        seg.divideScalar(len);
+        coverRay.set(_gPrevP, seg);
+        coverRay.far = len + 0.06;
+        const hits = coverRay.intersectObjects(rayList, false);
+        for (const h of hits) {
+          if (h.face?.normal) {
+            _decalNormalMat.getNormalMatrix(h.object.matrixWorld);
+            _gPrevNrm.copy(h.face.normal).applyMatrix3(_decalNormalMat).normalize();
+          } else {
+            _gPrevNrm.copy(seg).negate();
+          }
+          if (_gPrevNrm.dot(seg) > 0) _gPrevNrm.negate();
+          const impactSpd = Math.abs(_gPrevV.dot(_gPrevNrm));
+          if (h.object.userData?.breakableGlass && impactSpd >= GRENADE_GLASS_BREAK_SPEED) {
+            continue;
+          }
+          hitSurface = true;
+          _gPrevP.copy(h.point).addScaledVector(_gPrevNrm, 0.065);
+          if (!landPt) landPt = _gPrevP.clone();
+          if (!bouncedOnce && _gPrevV.length() >= 1.2) {
+            bouncedOnce = true;
+            const vn = _gPrevV.dot(_gPrevNrm);
+            const rest = Math.abs(_gPrevNrm.y) < 0.5 ? 0.52 : 0.38;
+            if (vn < 0) _gPrevV.addScaledVector(_gPrevNrm, -vn * (1 + rest));
+            const vnNew = _gPrevV.dot(_gPrevNrm);
+            const vt = _gPrevV.clone().addScaledVector(_gPrevNrm, -vnNew);
+            _gPrevV.copy(_gPrevNrm).multiplyScalar(vnNew).addScaledVector(vt, 0.76);
+          } else {
+            landed = true;
+            landPt = _gPrevP.clone();
+          }
+          break;
+        }
+      }
+      if (!hitSurface) _gPrevP.copy(_gPrevNext);
+      if (!landed && _gPrevP.y <= world.state.groundY + 0.08) {
+        _gPrevP.y = world.state.groundY + 0.08;
+        if (!landPt) landPt = _gPrevP.clone();
+        if (!bouncedOnce && Math.abs(_gPrevV.y) > 1.2) {
+          bouncedOnce = true;
+          _gPrevV.y = Math.abs(_gPrevV.y) * 0.38;
+          _gPrevV.x *= 0.7;
+          _gPrevV.z *= 0.7;
+        } else {
+          landed = true;
+          landPt = _gPrevP.clone();
+        }
+      }
+    }
+  }
+  posAttr.needsUpdate = true;
+  grenadeArcLine.visible = true;
+  if (landPt) {
+    grenadeLandingRing.position.set(landPt.x, landPt.y + 0.05, landPt.z);
+    grenadeLandingRing.visible = true;
+  } else {
+    grenadeLandingRing.visible = false;
+  }
+}
+
+function spawnGrenade(origin, velocity) {
+  const { grp, led, pinRing } = makeGrenadeMesh();
+  if (pinRing) pinRing.visible = false;
+  grp.position.copy(origin);
+  scene.add(grp);
+  grenades.push({
+    grp,
+    led,
+    pos: origin.clone(),
+    vel: velocity.clone(),
+    spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)),
+    fuse: 2.6,
+    age: 0,
+    bounces: 0,
+    resting: false,
+    warnedSelf: false
+  });
+}
+
+function throwGrenade(origin, velocity) {
+  if (state !== 'playing' || grenadeCount <= 0) return false;
+  grenadeCount--;
+  spawnGrenade(origin, velocity);
+  sfx.step();
+  updateHUD();
+  updateAmmoCorner(true);
+  return true;
+}
+
+function clearGrenades() {
+  for (const gr of grenades.slice()) {
+    scene.remove(gr.grp);
+  }
+  grenades.length = 0;
+  vrHeldGrenade = null;
+  grenadeCharging = false;
+  grenadeChargeT = 0;
+  heldGrenadeMesh.visible = false;
+  if (heldGrenadeObj.pinRing) heldGrenadeObj.pinRing.visible = true;
+  heldGrenadeObj.led.material.color.setHex(0x6ec6ff);
+  if (heldGrenadeMesh.parent !== scene) scene.add(heldGrenadeMesh);
+  hideGrenadePreview();
+}
+
+function drawArmorySign() {
+  const st = world.state.armoryStation;
+  if (!st || !st.signCanvas || !st.signTex) return;
+  const g = st.signCanvas.getContext('2d');
+  const Wd = 512, Hd = 128;
+  g.fillStyle = '#090e16';
+  g.fillRect(0, 0, Wd, Hd);
+  g.strokeStyle = '#d9b36a';
+  g.lineWidth = 4;
+  g.strokeRect(2, 2, Wd - 4, Hd - 4);
+
+  const mono = '"IBM Plex Mono", ui-monospace, monospace';
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  g.fillStyle = '#d9b36a';
+  g.font = `700 18px ${mono}`;
+  g.fillText('ARMERO TÁCTICO · CAMBIAR ARMA ([F]/[Q]/[B])', 14, 28);
+
+  g.fillStyle = '#5dd39e';
+  g.textAlign = 'right';
+  g.fillText(armoryGrenadeRefills > 0 ? '💣 +2 GRANADAS' : '💣 CAJA VACÍA', Wd - 14, 28);
+
+  g.textAlign = 'left';
+  const colW = (Wd - 24) / 4;
+  for (let i = 0; i < 4; i++) {
+    const sl = armorySlots[i];
+    const x = 14 + i * colW;
+    if (!sl) continue;
+    const inv = weaponInventory.get(sl.weapon.id) || { mag: sl.weapon.mag, reserve: sl.weapon.reserve ?? sl.weapon.mag * 2 };
+    const tot = inv.mag + inv.reserve;
+    g.fillStyle = tot > 0 ? '#ece6d6' : '#ff6f5c';
+    g.font = `700 16px ${mono}`;
+    g.fillText(`${sl.weapon.icon} ${sl.weapon.name.slice(0, 9)}`, x, 68);
+    g.fillStyle = tot > 0 ? '#9ef5cb' : '#ff6f5c';
+    g.font = `600 15px ${mono}`;
+    g.fillText(`${inv.mag}+${inv.reserve} bal.`, x, 98);
+  }
+  st.signTex.needsUpdate = true;
+}
+
+function clearArmoryRack() {
+  const st = world.state.armoryStation;
+  if (!st) {
+    armorySlots = [];
+    return;
+  }
+  for (const sl of armorySlots) {
+    if (sl.mesh && sl.mesh.parent) sl.mesh.parent.remove(sl.mesh);
+  }
+  armorySlots = [];
+}
+
+function placeWeaponInArmorySlot(slotIdx, wIdx) {
+  const st = world.state.armoryStation;
+  if (!st) return null;
+  const wp = WEAPONS[wIdx];
+  const offX = st.slotOffsets[slotIdx] ?? 0;
+  const mdl = pbr.instantiateWeaponSync(wp.id);
+  mdl.scale.setScalar(0.54);
+  mdl.rotation.set(0, Math.PI / 2, Math.PI / 2);
+  mdl.position.set(offX, 0.08, 0.04);
+  st.group.add(mdl);
+  const worldPos = mdl.getWorldPosition(new THREE.Vector3());
+  const slot = { slotIdx, weaponIdx: wIdx, weapon: wp, mesh: mdl, worldPos };
+  armorySlots[slotIdx] = slot;
+  return slot;
+}
+
+function populateArmoryRack() {
+  clearArmoryRack();
+  const st = world.state.armoryStation;
+  if (!st) return;
+  const showRack = isCampaignArmoryActive();
+  st.group.visible = showRack;
+  if (!showRack) return;
+
+  st.group.updateMatrixWorld(true);
+  if (st.grenadeCluster) st.grenadeCluster.visible = armoryGrenadeRefills > 0;
+
+  // Armar lista de hasta 4 armas disponibles distintas a la actual (incluye préstamo táctico si faltan desbloqueos)
+  const pool = [];
+  for (let i = 0; i < WEAPONS.length; i++) {
+    if (i === weaponIdx) continue;
+    if (isWeaponUnlocked(i)) pool.push(i);
+  }
+  for (const id of ['carbine', 'sniper', 'lmg', 'bazooka', 'mosin', 'wa2000']) {
+    if (pool.length >= 4) break;
+    const idx = WEAPONS.findIndex((w) => w.id === id);
+    if (idx >= 0 && idx !== weaponIdx && !pool.includes(idx)) pool.push(idx);
+  }
+  for (const idx of pool) {
+    const wp = WEAPONS[idx];
+    if (!weaponInventory.has(wp.id)) {
+      weaponInventory.set(wp.id, { mag: wp.mag, reserve: wp.reserve ?? wp.mag * 2 });
+    }
+  }
+  for (let s = 0; s < Math.min(4, pool.length); s++) {
+    placeWeaponInArmorySlot(s, pool[s]);
+  }
+  drawArmorySign();
+}
+
+function getNearestArmorySlot(maxDist = 2.75) {
+  const st = world.state.armoryStation;
+  if (!isCampaignArmoryActive() || !st || !armorySlots.length) return null;
+  const p = getPlayerWorldXZ();
+  if (Math.hypot(p.x - st.pos.x, p.z - st.pos.z) > maxDist) return null;
+
+  const lookOrig = renderer.xr.isPresenting ? eyePos(V1) : camera.getWorldPosition(V1);
+  const lookDir = renderer.xr.isPresenting ? camera.getWorldDirection(V2) : camera.getWorldDirection(V2);
+  let best = armorySlots[0];
+  let bestScore = -Infinity;
+  for (const sl of armorySlots) {
+    if (!sl) continue;
+    sl.mesh.getWorldPosition(sl.worldPos);
+    const toSl = V3.subVectors(sl.worldPos, lookOrig).normalize();
+    const dot = toSl.dot(lookDir);
+    if (dot > bestScore) {
+      bestScore = dot;
+      best = sl;
+    }
+  }
+  return best;
+}
+
+function swapWithArmorySlot(slotIdx = -1) {
+  const st = world.state.armoryStation;
+  if (!isCampaignArmoryActive() || !st || !armorySlots.length) return false;
+  const targetSlot = slotIdx >= 0 ? armorySlots[slotIdx] : getNearestArmorySlot();
+  if (!targetSlot) return false;
+
+  const oldIdx = weaponIdx;
+  const oldW = W;
+  weaponInventory.set(oldW.id, { mag: ammo, reserve: reserveAmmo });
+
+  const newIdx = targetSlot.weaponIdx;
+  const newW = WEAPONS[newIdx];
+  if (targetSlot.mesh && targetSlot.mesh.parent) targetSlot.mesh.parent.remove(targetSlot.mesh);
+  placeWeaponInArmorySlot(targetSlot.slotIdx, oldIdx);
+
+  weaponIdx = newIdx;
+  W = newW;
+  store.set('vr.weapon', W.id);
+  const newInv = weaponInventory.get(W.id) || { mag: W.mag, reserve: W.reserve ?? W.mag * 2 };
+  ammo = newInv.mag;
+  reserveAmmo = newInv.reserve;
+  reloading = false;
+  reloadT = 0;
+  activeReloadTried = false;
+  fireCd = 0.2;
+  weaponState.carbineBurstLeft = 0;
+  weaponState.m28Focus = false;
+  weaponState.perfectReloadBonus = false;
+
+  let grenMsg = '';
+  if (armoryGrenadeRefills > 0 && grenadeCount < 3) {
+    const gained = Math.min(2, 3 - grenadeCount);
+    grenadeCount += gained;
+    armoryGrenadeRefills--;
+    if (st.grenadeCluster) st.grenadeCluster.visible = false;
+    grenMsg = ` · 💣 +${gained} gran.`;
+  }
+
+  applyWeaponVisuals();
+  drawArmorySign();
+  sfx.cock(null);
+  sfx.step();
+  if (renderer.xr.isPresenting) haptic(0.45, 35);
+  toast(`🔄 ${newW.icon} ${newW.name} (${ammo}+${reserveAmmo}) · Dejaste ${oldW.name}${grenMsg}`);
+  updateHUD();
+  updateAmmoCorner(true);
+  return true;
+}
 
 const _zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
 const _fxM = new THREE.Matrix4();
@@ -2012,8 +2852,9 @@ for (let i = 0; i < SHARD_CAP; i++) shardInst.setMatrixAt(i, _zeroM);
 shardInst.instanceMatrix.needsUpdate = true;
 scene.add(shardInst);
 
-function shatterGlass(pane, hitPoint, shotDir) {
-  if (!pane || pane.userData?.broken) return;
+function shatterGlass(pane, hitPoint, shotDir, opts = {}) {
+  const { silent = false, deferRebuild = false } = opts;
+  if (!pane || pane.userData?.broken) return false;
   pane.userData.broken = true;
   pane.visible = false;
   if (pane.userData?.glassInst && pane.userData.glassInstId !== undefined) {
@@ -2039,9 +2880,10 @@ function shatterGlass(pane, hitPoint, shotDir) {
     });
   }
   shardInst.userData.hadActive = true;
-  sfx.glassBreak(pt);
+  if (!silent) sfx.glassBreak(pt);
   flashAt(pt, 0xd8f3ff, 0.45, 0.08);
-  rebuildRay();
+  if (!deferRebuild) rebuildRay();
+  return true;
 }
 
 function clearShards() {
@@ -2049,6 +2891,39 @@ function clearShards() {
   for (let i = 0; i < SHARD_CAP; i++) shardInst.setMatrixAt(i, _zeroM);
   shardInst.instanceMatrix.needsUpdate = true;
   shardInst.userData.hadActive = false;
+}
+
+const DEBRIS_CAP = 48;
+const debris = [];
+const debrisGeo = new THREE.BoxGeometry(0.11, 0.08, 0.09);
+const debrisMat = new THREE.MeshStandardMaterial({ color: 0x7b7369, roughness: 0.9, metalness: 0.05 });
+const debrisInst = new THREE.InstancedMesh(debrisGeo, debrisMat, DEBRIS_CAP);
+debrisInst.frustumCulled = false;
+for (let i = 0; i < DEBRIS_CAP; i++) debrisInst.setMatrixAt(i, _zeroM);
+debrisInst.instanceMatrix.needsUpdate = true;
+scene.add(debrisInst);
+
+function spawnDebris(pt, count = 8) {
+  for (let i = 0; i < count; i++) {
+    if (debris.length >= DEBRIS_CAP) debris.shift();
+    debris.push({
+      pos: pt.clone().add(new THREE.Vector3(rand(-0.35, 0.35), rand(-0.2, 0.35), rand(-0.25, 0.25))),
+      rot: new THREE.Vector3(rand(0, 3.14), rand(0, 3.14), rand(0, 3.14)),
+      v: new THREE.Vector3(rand(-2.8, 2.8), rand(0.8, 4.2), rand(-2.8, 2.8)),
+      spin: new THREE.Vector3(rand(-10, 10), rand(-10, 10), rand(-10, 10)),
+      age: 0,
+      life: rand(0.65, 1.15),
+      scale: rand(0.6, 1.45)
+    });
+  }
+  debrisInst.userData.hadActive = true;
+}
+
+function clearDebris() {
+  debris.length = 0;
+  for (let i = 0; i < DEBRIS_CAP; i++) debrisInst.setMatrixAt(i, _zeroM);
+  debrisInst.instanceMatrix.needsUpdate = true;
+  debrisInst.userData.hadActive = false;
 }
 
 const DECAL_CAP = 32;
@@ -2199,7 +3074,7 @@ const rocketBodyGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.46, 10);
 const rocketNoseGeo = new THREE.ConeGeometry(0.068, 0.22, 10);
 const rocketMat = new THREE.MeshStandardMaterial({ color: 0x4b593e, roughness: 0.6 });
 
-function spawnRocket(origin, dir, startVis) {
+function spawnRocket(origin, dir, startVis, guided = false) {
   const grp = new THREE.Group();
   const body = new THREE.Mesh(rocketBodyGeo, rocketMat);
   body.rotation.x = Math.PI / 2;
@@ -2209,7 +3084,7 @@ function spawnRocket(origin, dir, startVis) {
   const flame = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: glowTex,
-      color: 0xff9d3b,
+      color: guided ? 0xffbb44 : 0xff9d3b,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false
@@ -2222,35 +3097,115 @@ function spawnRocket(origin, dir, startVis) {
   grp.position.copy(pos);
   grp.lookAt(pos.clone().add(dir));
   scene.add(grp);
-  rockets.push({ grp, pos: origin.clone(), vel: dir.clone().multiplyScalar(92), smokeAcc: 0, age: 0 });
+  const speed = guided ? 56 : 92;
+  rockets.push({ grp, pos: origin.clone(), vel: dir.clone().multiplyScalar(speed), speed, guided: !!guided, smokeAcc: 0, age: 0 });
 }
 
-function explodeAt(point) {
-  sfx.explosion(point);
-  haptic(1.0, 180);
-  flashAt(point, 0xffffff, 7.5, 0.14);
-  flashAt(point, 0xff7722, 13.5, 0.36);
-  shockRingAt(point, W.blastRadius || 10.5);
-  for (let i = 0; i < 9; i++) {
-    const off = new THREE.Vector3(rand(-2.8, 2.8), rand(-1.8, 3.2), rand(-2.2, 2.2));
-    puffAt(point.clone().add(off), rand(1.6, 2.8), i < 3 ? 0xff8a3d : 0x45423e, rand(0.75, 1.35), 2.4);
+function explodeAt(point, opts = {}) {
+  const {
+    radius = W.blastRadius || 10.5,
+    selfRadius = 4.0,
+    isGrenade = false
+  } = opts;
+
+  if (isGrenade) {
+    sfx.grenadeExplosion(point);
+    haptic(0.75, 110);
+    flashAt(point, 0xffffff, 4.2, 0.11);
+    flashAt(point, 0xff8a30, 7.2, 0.26);
+    shockRingAt(point, radius);
+    for (let i = 0; i < 6; i++) {
+      const off = new THREE.Vector3(rand(-1.6, 1.6), rand(-0.6, 2.0), rand(-1.4, 1.4));
+      puffAt(point.clone().add(off), rand(1.0, 1.8), i < 2 ? 0xff943d : 0x4b4743, rand(0.55, 1.05), 1.9);
+    }
+  } else {
+    sfx.explosion(point);
+    haptic(1.0, 180);
+    flashAt(point, 0xffffff, 7.5, 0.14);
+    flashAt(point, 0xff7722, 13.5, 0.36);
+    shockRingAt(point, radius);
+    for (let i = 0; i < 9; i++) {
+      const off = new THREE.Vector3(rand(-2.8, 2.8), rand(-1.8, 3.2), rand(-2.2, 2.2));
+      puffAt(point.clone().add(off), rand(1.6, 2.8), i < 3 ? 0xff8a3d : 0x45423e, rand(0.75, 1.35), 2.4);
+    }
   }
 
   const eye = eyePos(new THREE.Vector3());
-  if (eye.distanceTo(point) < 4.0) {
-    playerHit('¡Explosión propia demasiado cerca!');
-    if (state !== 'playing') return;
+  const selfDist = eye.distanceTo(point);
+  const lethalRadius = isGrenade ? 2.35 : 3.2;
+  const outerRadius = isGrenade ? 4.6 : 5.6;
+  if (selfDist <= outerRadius) {
+    const pSrc = point.clone();
+    pSrc.y += 0.18;
+    const pDst = eye.clone();
+    pDst.y -= 0.25;
+    const toEye = pDst.sub(pSrc);
+    const dLos = toEye.length();
+    let blockedByCover = false;
+    if (dLos > 0.15) {
+      coverRay.set(pSrc, toEye.divideScalar(dLos));
+      coverRay.far = dLos - 0.08;
+      const losHits = coverRay.intersectObjects(world.state.occluders, false);
+      blockedByCover = losHits.some((h) => !h.object.userData?.breakableGlass);
+    }
+    if (!blockedByCover && selfDist <= lethalRadius) {
+      lives = 0;
+      roundDamageTaken++;
+      streak = 0;
+      hurtT = 0.95;
+      sfx.hurt();
+      hapticDual(1, 0.95, 320);
+      updateHUD();
+      fail(isGrenade ? '¡Te mató tu propia granada al rebotar!' : '¡Te mató tu propia explosión!');
+      return;
+    }
+    if (!blockedByCover) {
+      playerHit(isGrenade ? '¡Tu propia granada te hirió!' : '¡Explosión propia demasiado cerca!');
+      if (state !== 'playing') return;
+    } else if (selfDist <= 1.75) {
+      playerHit('¡La explosión sacudió tu cobertura!');
+      if (state !== 'playing') return;
+    }
   }
 
-  const rad = W.blastRadius || 10.5;
+  const glassRad = radius * 1.15;
+  let glassBroken = 0;
+  const tryBreakBlastGlass = (gp) => {
+    if (!gp || gp.userData?.broken) return;
+    gp.getWorldPosition(V2);
+    if (V2.distanceTo(point) <= glassRad) {
+      const outDir = V2.clone().sub(point).normalize();
+      if (shatterGlass(gp, V2, outDir, { silent: glassBroken >= 2, deferRebuild: true })) {
+        glassBroken++;
+      }
+    }
+  };
+  for (const gp of world.state.glassPanes || []) tryBreakBlastGlass(gp);
+  for (const gp of world.state.cityGlassPanes || []) tryBreakBlastGlass(gp);
+  for (const tg of targets) tryBreakBlastGlass(tg.glassPane);
+  if (glassBroken > 0) rebuildRay();
+
+  let coverDestroyedInBlast = false;
+  for (const dc of world.state.destructibleCovers || []) {
+    if (!dc || dc.destroyed || !dc.mesh) continue;
+    dc.mesh.getWorldPosition(V2);
+    if (V2.distanceTo(point) <= radius * 0.9) {
+      const res = world.damageCover(dc, isGrenade ? 48 : 85);
+      spawnDebris(V2, res.destroyed ? 18 : 8);
+      if (res.destroyed) coverDestroyedInBlast = true;
+    }
+  }
+  if (coverDestroyedInBlast) rebuildRay();
+
   let enemiesHit = 0, civsHit = 0, aceWasHit = false;
   for (const t of targets.slice()) {
-    if (!(t.state === 'in' || t.state === 'idle' || t.state === 'aim')) continue;
+    const isPostedCover = t.state === 'cover' && t.stanceMode === 'posted_hidden';
+    if (!(t.state === 'in' || t.state === 'idle' || t.state === 'aim' || t.state === 'burst' || t.state === 'reload' || isPostedCover)) continue;
     const tp = targetPos(t);
-    if (tp.distanceTo(point) <= rad) {
+    if (tp.distanceTo(point) <= radius) {
       if (t.type === 'ace') {
         aceWasHit = true;
-        damageAce(t, true);
+        damageAce(t, !isGrenade);
         continue;
       }
       t.state = 'dead';
@@ -2270,7 +3225,7 @@ function explodeAt(point) {
     if (lives <= 0) {
       kills += enemiesHit;
       updateHUD();
-      fail('La explosión de la bazooka alcanzó civiles');
+      fail(isGrenade ? 'La explosión de la granada alcanzó civiles' : 'La explosión de la bazooka alcanzó civiles');
       return;
     }
   }
@@ -2278,11 +3233,16 @@ function explodeAt(point) {
   if (enemiesHit > 0 || aceWasHit) roundHits++;
   if (enemiesHit > 0) {
     kills += enemiesHit;
-    const pts = enemiesHit * 115 + (enemiesHit >= 2 ? (enemiesHit - 1) * 75 : 0);
+    const perKill = isGrenade ? 120 : 115;
+    const pts = enemiesHit * perKill + (enemiesHit >= 2 ? (enemiesHit - 1) * 75 : 0);
     score += pts;
     sfx.hit(enemiesHit >= 2);
     if (civsHit === 0 && !aceWasHit) {
-      toast(enemiesHit >= 2 ? `💥 ¡Multibaja ×${enemiesHit}! +${pts}` : `💥 Impacto explosivo · +${pts}`);
+      toast(
+        isGrenade
+          ? (enemiesHit >= 2 ? `💣 ¡Multibaja con granada ×${enemiesHit}! +${pts}` : `💣 ¡Granada certera! +${pts}`)
+          : (enemiesHit >= 2 ? `💥 ¡Multibaja ×${enemiesHit}! +${pts}` : `💥 Impacto explosivo · +${pts}`)
+      );
     }
     checkVictory();
   }
@@ -2385,15 +3345,50 @@ function updateFx(dt) {
   for (let i = rockets.length - 1; i >= 0; i--) {
     const rk = rockets[i];
     rk.age += dt;
-    rk.vel.y -= 1.6 * dt;
+    if (rk.guided && state === 'playing') {
+      const aimOrig = renderer.xr.isPresenting ? scopeCam.getWorldPosition(V1) : camera.getWorldPosition(V1);
+      const aimDir = renderer.xr.isPresenting ? scopeCam.getWorldDirection(V2) : camera.getWorldDirection(V2);
+      coverRay.set(aimOrig, aimDir);
+      coverRay.far = 360;
+      const aimHits = coverRay.intersectObjects(rayList, false);
+      let guidePt = null;
+      for (const ah of aimHits) {
+        if (ah.object.userData?.breakableGlass) continue;
+        guidePt = ah.point;
+        break;
+      }
+      if (!guidePt) guidePt = aimOrig.clone().addScaledVector(aimDir, 160);
+      const toGuide = guidePt.clone().sub(rk.pos);
+      const distG = toGuide.length();
+      if (distG > 0.6) {
+        toGuide.divideScalar(distG);
+        const curDir = rk.vel.clone().normalize();
+        if (curDir.dot(toGuide) > 0.2) {
+          curDir.lerp(toGuide, Math.min(1, dt * 4.2)).normalize();
+          rk.vel.copy(curDir).multiplyScalar(rk.speed || 56);
+        }
+      }
+    } else {
+      rk.vel.y -= 1.6 * dt;
+    }
     const step = rk.vel.clone().multiplyScalar(dt);
     const dist = step.length();
     const dir = step.clone().normalize();
     ray.set(rk.pos, dir);
     ray.far = dist + 0.25;
     const hits = ray.intersectObjects(rayList, false);
-    if (hits.length || rk.age > 4.6) {
-      const hitPt = hits.length ? hits[0].point.clone() : rk.pos.clone().add(step);
+    let solidHit = null;
+    for (const h of hits) {
+      if (h.object.userData?.breakableGlass) {
+        shatterGlass(h.object, h.point, dir);
+        puffAt(h.point.clone(), 0.65, 0xd8f3ff, 0.45, 1.8);
+        continue;
+      }
+      solidHit = h;
+      break;
+    }
+    if (solidHit || rk.age > 4.6) {
+      const hitPt = solidHit ? solidHit.point.clone() : rk.pos.clone().add(step);
       scene.remove(rk.grp);
       rockets.splice(i, 1);
       if (state === 'playing') explodeAt(hitPt);
@@ -2405,7 +3400,99 @@ function updateFx(dt) {
     rk.smokeAcc += dt;
     if (rk.smokeAcc >= 0.025) {
       rk.smokeAcc = 0;
-      puffAt(rk.pos.clone(), 0.42, 0xb8b2a6, 0.45, 1.4);
+      puffAt(rk.pos.clone(), 0.42, rk.guided ? 0xd9cbb4 : 0xb8b2a6, 0.45, 1.4);
+    }
+  }
+
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const gr = grenades[i];
+    gr.age += dt;
+    gr.fuse -= dt;
+    const blinkHz = gr.fuse < 0.8 ? 16 : 6;
+    gr.led.visible = Math.sin(gr.age * blinkHz * Math.PI * 2) > 0;
+    if (!gr.warnedSelf && gr.fuse < 1.6 && eyePos(V1).distanceTo(gr.pos) < 4.2) {
+      gr.warnedSelf = true;
+      toast('⚠️ ¡GRANADA MUY CERCA! ¡Alejate!', 'bad');
+    }
+
+    if (!gr.resting) {
+      const subSteps = Math.max(dt > 0.02 ? 2 : 1, Math.min(6, Math.ceil((gr.vel.length() * dt) / 0.18)));
+      const subDt = dt / subSteps;
+      for (let s = 0; s < subSteps; s++) {
+        gr.vel.y -= 9.81 * subDt;
+        gr.vel.multiplyScalar(1 - 0.12 * subDt);
+        const step = gr.vel.clone().multiplyScalar(subDt);
+        const dist = step.length();
+        if (dist > 1e-4) {
+          const dir = step.clone().divideScalar(dist);
+          ray.set(gr.pos, dir);
+          ray.far = dist + 0.065;
+          const hits = ray.intersectObjects(rayList, false);
+          let bounced = false;
+          for (const h of hits) {
+            if (h.face?.normal) {
+              _decalNormalMat.getNormalMatrix(h.object.matrixWorld);
+              _decalNorm.copy(h.face.normal).applyMatrix3(_decalNormalMat).normalize();
+            } else {
+              _decalNorm.copy(dir).negate();
+            }
+            if (_decalNorm.dot(dir) > 0) _decalNorm.negate();
+            const impactSpd = Math.abs(gr.vel.dot(_decalNorm));
+            if (h.object.userData?.breakableGlass && impactSpd >= GRENADE_GLASS_BREAK_SPEED) {
+              shatterGlass(h.object, h.point, dir);
+              gr.vel.multiplyScalar(0.84);
+              continue;
+            }
+            gr.pos.copy(h.point).addScaledVector(_decalNorm, 0.065);
+            const vn = gr.vel.dot(_decalNorm);
+            const isWall = Math.abs(_decalNorm.y) < 0.5;
+            const restitution = isWall ? 0.52 : 0.38;
+            if (vn < 0) {
+              gr.vel.addScaledVector(_decalNorm, -vn * (1 + restitution));
+              const vnNew = gr.vel.dot(_decalNorm);
+              const vt = gr.vel.clone().addScaledVector(_decalNorm, -vnNew);
+              gr.vel.copy(_decalNorm).multiplyScalar(vnNew).addScaledVector(vt, isWall ? 0.78 : 0.70);
+            }
+            gr.bounces++;
+            if (impactSpd > 0.9) sfx.grenadeBounce(gr.pos, impactSpd);
+            gr.spin.set(rand(-10, 10), rand(-10, 10), rand(-10, 10));
+            if (gr.vel.length() < 0.45 && _decalNorm.y > 0.6) {
+              gr.vel.set(0, 0, 0);
+              gr.resting = true;
+            }
+            bounced = true;
+            break;
+          }
+          if (!bounced) gr.pos.add(step);
+        }
+        // Piso del escenario o suelo urbano
+        const floorH = Math.max(world.state.groundY + 0.07, findFloorY(gr.pos.x, gr.pos.z, gr.pos.y) + 0.06);
+        const insideBalcony = gr.pos.x >= world.state.currentMap.bounds.minX && gr.pos.x <= world.state.currentMap.bounds.maxX
+          && gr.pos.z >= world.state.currentMap.bounds.minZ && gr.pos.z <= world.state.currentMap.bounds.maxZ;
+        const minY = insideBalcony ? floorH : world.state.groundY + 0.07;
+        if (gr.pos.y < minY) {
+          gr.pos.y = minY;
+          if (gr.vel.y < -0.9) sfx.grenadeBounce(gr.pos, -gr.vel.y);
+          gr.vel.y = Math.abs(gr.vel.y) * 0.38;
+          gr.vel.x *= 0.70;
+          gr.vel.z *= 0.70;
+          if (gr.vel.length() < 0.45) {
+            gr.vel.set(0, 0, 0);
+            gr.resting = true;
+          }
+        }
+      }
+      gr.grp.position.copy(gr.pos);
+      gr.grp.rotation.x += gr.spin.x * dt;
+      gr.grp.rotation.y += gr.spin.y * dt;
+      gr.grp.rotation.z += gr.spin.z * dt;
+    }
+
+    if (gr.fuse <= 0 || gr.age > 5.0) {
+      const detPt = gr.pos.clone();
+      scene.remove(gr.grp);
+      grenades.splice(i, 1);
+      if (state === 'playing') explodeAt(detPt, { radius: 5.5, isGrenade: true });
     }
   }
 
@@ -2435,6 +3522,34 @@ function updateFx(dt) {
     }
     shardInst.instanceMatrix.needsUpdate = true;
     shardInst.userData.hadActive = shards.length > 0;
+  }
+
+  if (debris.length > 0 || debrisInst.userData.hadActive) {
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const db = debris[i];
+      db.age += dt;
+      db.v.y -= 10.5 * dt;
+      db.pos.addScaledVector(db.v, dt);
+      db.rot.x += db.spin.x * dt;
+      db.rot.y += db.spin.y * dt;
+      db.rot.z += db.spin.z * dt;
+      if (db.age >= db.life) debris.splice(i, 1);
+    }
+    for (let i = 0; i < DEBRIS_CAP; i++) {
+      if (i < debris.length) {
+        const db = debris[i];
+        const fade = db.age > db.life * 0.7 ? Math.max(0.05, (db.life - db.age) / (db.life * 0.3)) : 1;
+        _fxE.set(db.rot.x, db.rot.y, db.rot.z);
+        _fxQ.setFromEuler(_fxE);
+        _fxS.setScalar(db.scale * fade);
+        _fxM.compose(db.pos, _fxQ, _fxS);
+        debrisInst.setMatrixAt(i, _fxM);
+      } else {
+        debrisInst.setMatrixAt(i, _zeroM);
+      }
+    }
+    debrisInst.instanceMatrix.needsUpdate = true;
+    debrisInst.userData.hadActive = debris.length > 0;
   }
 
   if (enemyTracers.length > 0 || tracerInst.userData.hadActive) {
@@ -2483,7 +3598,26 @@ function updateFx(dt) {
           flashAt(imp, 0xffd27a, 0.85, 0.16);
           puffAt(imp, 0.75, 0xb5ada0, 0.75, 2.0);
           sfx.whiz();
-          if (imp.distanceTo(eyePos(V1)) < 4.2) toast('🛡️ ¡Cobertura bloqueó el disparo!');
+          const distToPlayer = imp.distanceTo(eyePos(V1));
+          const dc = hit0.object.userData?.destructibleCover;
+          if (dc && !dc.destroyed) {
+            const campMul = distToPlayer < 4.2 ? 1.0 + Math.min(1.8, playerCampTime * 0.25) : 1.0;
+            const dmg = 14 * campMul;
+            const res = world.damageCover(dc, dmg);
+            spawnDebris(imp, res.stageChanged ? 16 : 6);
+            if (res.stageChanged) {
+              sfx.wallCrumble(imp);
+              if (res.stage === 1) toast('🧱 ¡Tu pared se está agrietando! Cambiá de cobertura', 'bad');
+              else if (res.stage === 2) toast('⚠️ ¡Cobertura cediendo! Te quedás sin protección', 'bad');
+              else if (res.stage === 3) {
+                puffAt(imp, 2.2, 0x7d766e, 1.2, 2.6);
+                rebuildRay();
+                toast('🧱💥 ¡PARED DESTRUIDA! Quedaste expuesto', 'bad');
+              }
+            }
+          } else if (distToPlayer < 4.2) {
+            toast('🛡️ ¡Cobertura bloqueó el disparo!');
+          }
           if (tr.glow) {
             scene.remove(tr.glow);
             tr.glow.visible = false;
@@ -2659,19 +3793,21 @@ function useDecoy() {
   return true;
 }
 
-function movePlayerXZ(dx, dz) {
+function resolveHeadWallCollision() {
   if (mode === 'mr' || climbAnim) return;
-  const b = world.state.currentMap.bounds;
-  const R = 0.28;
+  const b = world.state.currentMap?.bounds;
+  if (!b) return;
+  const R = 0.38;
   const ho = getHeadOffsetXZ();
-  let nx = Math.max(b.minX + R, Math.min(b.maxX - R, dolly.position.x + ho.x + dx));
-  let nz = Math.max(b.minZ + R, Math.min(b.maxZ - R, dolly.position.z + ho.z + dz));
+  let nx = Math.max(b.minX + R, Math.min(b.maxX - R, dolly.position.x + ho.x));
+  let nz = Math.max(b.minZ + R, Math.min(b.maxZ - R, dolly.position.z + ho.z));
   const footY = dolly.position.y, headY = footY + getLocalHeadHeight();
 
   for (let pass = 0; pass < 2; pass++) {
     for (const box of world.state.solidBoxes) {
-      if (box.maxY <= footY + 0.48) continue;
-      if (box.minY >= headY + 0.04) continue;
+      const torsoOverlap = box.maxY > footY + 0.42 && box.minY < headY + 0.14;
+      const headOverlap = box.maxY > headY - 0.18 && box.minY < headY + 0.16;
+      if (!torsoOverlap && !headOverlap) continue;
       const cx = Math.max(box.minX, Math.min(box.maxX, nx));
       const cz = Math.max(box.minZ, Math.min(box.maxZ, nz));
       const ox = nx - cx, oz = nz - cz, d2 = ox * ox + oz * oz;
@@ -2691,9 +3827,18 @@ function movePlayerXZ(dx, dz) {
         }
       }
     }
+    nx = Math.max(b.minX + R, Math.min(b.maxX - R, nx));
+    nz = Math.max(b.minZ + R, Math.min(b.maxZ - R, nz));
   }
   dolly.position.x = nx - ho.x;
   dolly.position.z = nz - ho.z;
+}
+
+function movePlayerXZ(dx, dz) {
+  if (mode === 'mr' || climbAnim) return;
+  dolly.position.x += dx;
+  dolly.position.z += dz;
+  resolveHeadWallCollision();
 }
 
 function updateVerticalPhysics(dt) {
@@ -2755,13 +3900,58 @@ const ctrls = [0, 1].map((i) => {
       c.remove(rifle);
       rifle.visible = false;
     }
+    if (vrHeldGrenade && vrHeldGrenade.ctrl === c) {
+      vrHeldGrenade = null;
+      heldGrenadeMesh.visible = false;
+      if (heldGrenadeMesh.parent !== scene) scene.add(heldGrenadeMesh);
+      hideGrenadePreview();
+    }
     placePanel();
   });
   c.addEventListener('selectstart', () => onTriggerDown(c));
   c.addEventListener('selectend', () => {
     if (rifle.parent === c) triggerHeldVR = false;
+    if (vrHeldGrenade && vrHeldGrenade.ctrl === c) {
+      const held = vrHeldGrenade;
+      vrHeldGrenade = null;
+      const pos = heldGrenadeMesh.getWorldPosition(new THREE.Vector3());
+      heldGrenadeMesh.visible = false;
+      if (heldGrenadeObj.pinRing) heldGrenadeObj.pinRing.visible = true;
+      heldGrenadeObj.led.material.color.setHex(0x6ec6ff);
+      if (heldGrenadeMesh.parent !== scene) scene.add(heldGrenadeMesh);
+      hideGrenadePreview();
+      if (!held.pinPulled) {
+        sfx.step();
+        haptic(0.15, 15, c);
+        toast('💣 Seguro puesto · Granada guardada (pulsá GRIP antes de soltar)');
+        updateAmmoCorner(true);
+        return;
+      }
+      const eye = eyePos(new THREE.Vector3());
+      const toHand = pos.clone().sub(eye);
+      const handDist = toHand.length();
+      if (handDist > 0.08) {
+        coverRay.set(eye, toHand.divideScalar(handDist));
+        coverRay.far = handDist;
+        const wallHit = coverRay.intersectObjects(rayList, false).find((h) => !h.object.userData?.breakableGlass);
+        if (wallHit) {
+          const nrm = wallHit.face?.normal
+            ? wallHit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(wallHit.object.matrixWorld)).normalize()
+            : eye.clone().sub(wallHit.point).normalize();
+          if (nrm.dot(pos.clone().sub(eye)) > 0) nrm.negate();
+          pos.copy(wallHit.point).addScaledVector(nrm, 0.07);
+        }
+      }
+      const throwVel = computeVrGrenadeVelocity(c, held.idx);
+      throwGrenade(pos, throwVel);
+      haptic(0.55, 45, c);
+    }
   });
   c.addEventListener('squeezestart', () => {
+    if (state === 'playing' && vrHeldGrenade) {
+      pullVrGrenadePin(c);
+      return;
+    }
     if (mode !== 'mr') return;
     const wPos = c.getWorldPosition(new THREE.Vector3());
     const stepN = questMR.recordManualCorner(wPos, lastXrFrame, lastRefSpace);
@@ -2801,6 +3991,34 @@ function placePanel() {
   }
 }
 
+function computeVrGrenadeVelocity(ctrl, idx) {
+  const vHand = getCtrlVelocity(idx);
+  if (vHand.length() >= 0.45) {
+    const v = vHand.clone().multiplyScalar(2.6);
+    if (v.length() < 2.2) v.setLength(2.2);
+    if (v.length() > 34) v.setLength(34);
+    return v;
+  }
+  const d = ctrl.getWorldDirection(new THREE.Vector3()).negate();
+  d.y += 0.24;
+  d.normalize();
+  return d.multiplyScalar(15.5);
+}
+
+function pullVrGrenadePin(pullCtrl = null) {
+  if (!vrHeldGrenade || vrHeldGrenade.pinPulled) return false;
+  vrHeldGrenade.pinPulled = true;
+  vrHeldGrenade.armedAt = performance.now();
+  if (heldGrenadeObj.pinRing) heldGrenadeObj.pinRing.visible = false;
+  heldGrenadeObj.led.material.color.setHex(0xff2b20);
+  sfx.grenadePin();
+  haptic(0.65, 45, vrHeldGrenade.ctrl);
+  if (pullCtrl && pullCtrl !== vrHeldGrenade.ctrl) haptic(0.4, 28, pullCtrl);
+  toast('🔥 ¡Seguro afuera! Soltá GATILLO para lanzar');
+  updateAmmoCorner(true);
+  return true;
+}
+
 function onTriggerDown(c) {
   initAudio();
   if (state === 'scan') {
@@ -2832,12 +4050,49 @@ function onTriggerDown(c) {
     return;
   }
   if (rifle.parent !== c) {
-    attachRifle(c);
-    triggerHeldVR = false;
+    const nearRifle = rifle.visible && rifle.parent && c.getWorldPosition(V1).distanceTo(rifle.getWorldPosition(V2)) < 0.34;
+    if (nearRifle) {
+      attachRifle(c);
+      triggerHeldVR = false;
+      return;
+    }
+    if (grenadeCount <= 0) {
+      sfx.empty();
+      toast('💣 Sin granadas · Revisá la mesa del Armero', 'bad');
+      return;
+    }
+    const idx = ctrls.indexOf(c);
+    vrHeldGrenade = { ctrl: c, idx: idx >= 0 ? idx : 0, pinPulled: false, armedAt: 0 };
+    c.add(heldGrenadeMesh);
+    heldGrenadeMesh.position.set(0, -0.01, -0.05);
+    heldGrenadeMesh.visible = true;
+    if (heldGrenadeObj.pinRing) heldGrenadeObj.pinRing.visible = true;
+    heldGrenadeObj.led.material.color.setHex(0x6ec6ff);
+    heldGrenadeObj.led.visible = true;
+    sfx.step();
+    haptic(0.22, 18, c);
+    toast('💣 Granada en mano · Pulsá GRIP para sacar el seguro y soltá GATILLO para lanzar');
+    updateAmmoCorner(true);
     return;
   }
   triggerHeldVR = true;
   fireFromVR();
+}
+
+function getCtrlVelocity(idx) {
+  const hs = ctrlWorldHist[idx];
+  if (!hs || hs.length < 2) return new THREE.Vector3();
+  const lastH = hs[hs.length - 1];
+  let firstH = hs[0];
+  for (let k = hs.length - 2; k >= 0; k--) {
+    if (lastH.t - hs[k].t >= 0.06) {
+      firstH = hs[k];
+      break;
+    }
+  }
+  const dt = lastH.t - firstH.t;
+  if (dt <= 0.002) return new THREE.Vector3();
+  return new THREE.Vector3().subVectors(lastH.p, firstH.p).divideScalar(dt);
 }
 
 function fireFromVR() {
@@ -2865,6 +4120,7 @@ function hapticDual(primaryAmp, supportAmp, ms) {
 }
 
 const aLatch = {}, bLatch = {}, gripLatch = {}, stickBtnLatch = {};
+const gripDownAt = [0, 0], gripUsedOther = [false, false];
 const vrSmoothQ = new THREE.Quaternion();
 let vrTwoHandBrace = false;
 
@@ -2892,7 +4148,11 @@ function pollGamepads(dt) {
     if (mode === 'vr' && state === 'playing') {
       if (h === 'right') {
         if (gripHeld) {
-          if (Math.abs(y) > 0.22) setScopeZoom(scopeZoomFactor - y * dt * 1.25);
+          if (Math.abs(y) > 0.22) {
+            setScopeZoom(scopeZoomFactor - y * dt * 1.25);
+            const rIdx = ctrls.findIndex((c) => c.userData.src === src);
+            if (rIdx >= 0) gripUsedOther[rIdx] = true;
+          }
         } else {
           if (Math.abs(x) > 0.10) lookX += x;
           if (Math.abs(y) > 0.10) lookY += y;
@@ -2918,8 +4178,15 @@ function pollGamepads(dt) {
     if (nextB[h] && !bLatch[h]) onButton('b', h);
     if (nextStick[h] && !stickBtnLatch[h] && state === 'playing') {
       if (h === 'right' && nextGrip[h]) {
+        const rIdx = ctrls.findIndex((c) => c.userData.hand === 'right');
+        if (rIdx >= 0) gripUsedOther[rIdx] = true;
         setHudVisible(!hudVisible);
         toast(hudVisible ? '👁️ HUD táctico visible' : '👁️ HUD táctico oculto');
+      } else if (h === 'left' && Math.hypot(moveX, moveY) > 0.25) {
+        if (!breathExhausted) {
+          vrSprintActive = !vrSprintActive;
+          toast(vrSprintActive ? '🏃 Corriendo' : '🚶 Caminando');
+        }
       } else if (!tryButtonClimb()) {
         useDecoy();
       }
@@ -2954,13 +4221,21 @@ function pollGamepads(dt) {
       moveY /= mag;
     }
     const headH = getLocalHeadHeight();
-    const spd = (headH < 0.62 ? 1.85 : headH < 1.15 ? 2.55 : 3.25) * dt;
+    const canSprint = vrSprintActive && headH >= 1.15 && !breathExhausted && !scopeRenderedActive;
+    if (vrSprintActive && (mag < 0.18 || breathExhausted)) vrSprintActive = false;
+    const baseSpd = (headH < 0.62 ? 1.85 : headH < 1.15 ? 2.55 : 3.25) * (W.moveMul || 1.0);
+    const spdPerSec = baseSpd * (canSprint ? 1.62 : 1.0);
+    playerMoveSpeed = spdPerSec * Math.min(1, mag);
+    const spd = spdPerSec * dt;
     const fwd = camera.getWorldDirection(new THREE.Vector3());
     fwd.y = 0;
     if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1);
     else fwd.normalize();
     const rgt = new THREE.Vector3(-fwd.z, 0, fwd.x);
     movePlayerXZ((rgt.x * moveX - fwd.x * moveY) * spd, (rgt.z * moveX - fwd.z * moveY) * spd);
+  } else if (mode === 'vr') {
+    vrSprintActive = false;
+    playerMoveSpeed = 0;
   }
 
   const otherCtrl = ctrls.find((c) => c !== rifle.parent && c.userData.src);
@@ -2993,6 +4268,13 @@ function pollGamepads(dt) {
     for (let i = 0; i < 2; i++) {
       const c = ctrls[i], gp = c.userData.src && c.userData.src.gamepad;
       const cw = c.getWorldPosition(new THREE.Vector3());
+      const nowSec = performance.now() * 0.001;
+      if (c.userData.src) {
+        ctrlWorldHist[i].push({ p: cw.clone(), t: nowSec });
+        while (ctrlWorldHist[i].length > 10) ctrlWorldHist[i].shift();
+      } else {
+        ctrlWorldHist[i].length = 0;
+      }
       const cl = cw.clone().sub(dolly.position);
       if (hasPrevCtrl[i] && dt > 0.001) localVelY[i] = (cl.y - prevCtrlLocal[i].y) / dt;
       prevCtrlLocal[i].copy(cl);
@@ -3001,14 +4283,46 @@ function pollGamepads(dt) {
       const grip = !!(gp && gp.buttons[1] && gp.buttons[1].pressed);
       const handClimb = findNearestClimbable(cw.x, cw.z, dolly.position.y) || nearClimb;
 
+      if (grip && !gripLatch[i]) {
+        gripDownAt[i] = performance.now();
+        gripUsedOther[i] = false;
+        if (vrHeldGrenade) {
+          gripUsedOther[i] = true;
+          pullVrGrenadePin(c);
+        }
+        if (!gripUsedOther[i] && isCampaignArmoryActive() && armorySlots.length) {
+          let grabSlot = null;
+          for (const sl of armorySlots) {
+            if (!sl?.mesh) continue;
+            sl.mesh.getWorldPosition(sl.worldPos);
+            if (cw.distanceTo(sl.worldPos) < 0.55) {
+              grabSlot = sl;
+              break;
+            }
+          }
+          if (grabSlot) {
+            gripUsedOther[i] = true;
+            swapWithArmorySlot(grabSlot.slotIdx);
+          }
+        }
+        if (!gripUsedOther[i] && c !== rifle.parent && rifle.visible && !reloading && ammo < W.mag && cw.distanceTo(rifle.getWorldPosition(V3)) < 0.24 && !(handClimb && handClimb.dir === 'up')) {
+          gripUsedOther[i] = true;
+          haptic(0.45, 35, c);
+          reload();
+        }
+      }
+
       if (grip && !gripLatch[i] && handClimb && handClimb.dir === 'up') {
         handGrab[i] = { anchorWorldY: cw.y, c: handClimb.c };
+        gripUsedOther[i] = true;
         haptic(0.6, 35, c);
         sfx.step();
       } else if (!grip && gripLatch[i] && handGrab[i]) {
         const gc = handGrab[i].c;
         handGrab[i] = null;
         if (dolly.position.y >= gc.topY - 0.55) startClimbArc(gc.landX, gc.topY, gc.landZ, `Subiste: ${gc.label}`);
+      } else if (!grip && gripLatch[i] && !gripUsedOther[i] && !handGrab[i] && !vrHeldGrenade && performance.now() - gripDownAt[i] < 300) {
+        triggerWeaponSpecial();
       }
       gripLatch[i] = grip;
     }
@@ -3042,6 +4356,16 @@ function pollGamepads(dt) {
 }
 
 function cycleWeapon() {
+  if (state === 'playing' && isCampaignArmoryActive()) {
+    const slot = getNearestArmorySlot();
+    if (slot) {
+      swapWithArmorySlot(slot.slotIdx);
+    } else {
+      sfx.empty();
+      toast('📦 Acercate al Armero táctico (en el refugio) para cambiar de arma');
+    }
+    return;
+  }
   const avail = WEAPONS.map((_, i) => i).filter(isWeaponUnlocked);
   if (avail.length <= 1) {
     toast('Superá niveles u Operaciones Especiales para desbloquear armas');
@@ -3053,11 +4377,16 @@ function cycleWeapon() {
   store.set('vr.weapon', W.id);
   reloading = false;
   ammo = W.mag;
+  reserveAmmo = W.reserve ?? W.mag * 2;
   fireCd = 0.18;
+  weaponState.carbineBurstLeft = 0;
+  weaponState.m28Focus = false;
+  weaponState.perfectReloadBonus = false;
   applyWeaponVisuals();
   sfx.cock(null);
-  toast(`${W.icon} ${W.name}`);
+  toast(`${W.icon} ${W.name} · ${getWeaponSpecBadge(W)}`);
   updateHUD();
+  updateAmmoCorner(true);
 }
 
 function cycleMapOrOp() {
@@ -3123,14 +4452,14 @@ function onButton(k, hand = 'right') {
   }
   if (state === 'playing') {
     if (hand === 'left' && k === 'a') {
-      if (!tryButtonClimb() && !reloading && ammo < W.mag) reload();
+      if (!tryButtonClimb() && (reloading || ammo < W.mag)) reload();
       return;
     }
     if (hand === 'right' && k === 'b') {
       cycleWeapon();
       return;
     }
-    if (!reloading && ammo < W.mag) reload();
+    if (reloading || ammo < W.mag) reload();
     return;
   }
   if (state === 'scan') {
@@ -3534,6 +4863,81 @@ const sfx = {
     const g2 = gn(o);
     env(g2, t, 0.002, 0.52, 0.16);
     osc('sine', 98, t, 0.18, g2);
+  },
+  selectorClick() {
+    if (!actx) return;
+    const t = actx.currentTime;
+    const g = gn(filt('bandpass', 2900, 3.0, sfxGain));
+    env(g, t, 0.001, 0.45, 0.028);
+    noise(t, 0.035, g);
+    const g2 = gn(sfxGain);
+    env(g2, t, 0.001, 0.22, 0.03);
+    osc('triangle', 1240, t, 0.035, g2);
+  },
+  steamVent() {
+    if (!actx) return;
+    const t = actx.currentTime;
+    const bp = filt('bandpass', 3200, 0.9, sfxGain);
+    bp.frequency.exponentialRampToValueAtTime(1100, t + 0.42);
+    const g = gn(bp);
+    env(g, t, 0.01, 0.65, 0.42);
+    noise(t, 0.45, g);
+  },
+  grenadePin() {
+    if (!actx) return;
+    const t = actx.currentTime;
+    const g = gn(filt('bandpass', 3400, 3.2, sfxGain));
+    env(g, t, 0.001, 0.48, 0.045);
+    noise(t, 0.055, g);
+    const g2 = gn(sfxGain);
+    env(g2, t + 0.02, 0.001, 0.2, 0.04);
+    osc('triangle', 1950, t + 0.02, 0.045, g2);
+  },
+  grenadeBounce(pos, speed = 4) {
+    if (!actx) return;
+    const vol = Math.max(0.12, Math.min(0.65, speed / 12));
+    const t = actx.currentTime, o = out(pos);
+    const g = gn(filt('bandpass', 1450, 2.2, o));
+    env(g, t, 0.001, vol, 0.06);
+    noise(t, 0.07, g);
+    const g2 = gn(o);
+    env(g2, t, 0.001, vol * 0.5, 0.05);
+    osc('triangle', 520, t, 0.055, g2);
+  },
+  grenadeExplosion(pos) {
+    if (!actx) return;
+    const t = actx.currentTime, o = out(pos);
+    const lp = filt('lowpass', 1100, 0.7, o);
+    lp.frequency.exponentialRampToValueAtTime(110, t + 0.75);
+    const g1 = gn(lp);
+    env(g1, t, 0.003, 1.25, 0.8);
+    noise(t, 0.85, g1);
+    const g2 = gn(o);
+    env(g2, t, 0.002, 0.95, 0.45);
+    const os = osc('sine', 120, t, 0.48, g2);
+    os.frequency.exponentialRampToValueAtTime(34, t + 0.44);
+  },
+  wallCrumble(pos) {
+    if (!actx) return;
+    const t = actx.currentTime, o = out(pos);
+    const lp = filt('lowpass', 620, 0.8, o);
+    lp.frequency.exponentialRampToValueAtTime(95, t + 0.55);
+    const g = gn(lp);
+    env(g, t, 0.004, 0.95, 0.58);
+    noise(t, 0.6, g);
+    const g2 = gn(o);
+    env(g2, t, 0.002, 0.65, 0.25);
+    osc('sine', 78, t, 0.28, g2);
+  },
+  armorHit(pos) {
+    if (!actx) return;
+    const t = actx.currentTime, o = out(pos);
+    const g = gn(filt('bandpass', 1800, 1.5, o));
+    env(g, t, 0.001, 0.5, 0.07);
+    noise(t, 0.08, g);
+    const g2 = gn(o);
+    env(g2, t, 0.001, 0.28, 0.06);
+    osc('triangle', 420, t, 0.065, g2);
   }
 };
 world.state.onThunder = () => {
@@ -3572,12 +4976,99 @@ function setMusic(on) {
 }
 
 /* ---------------- Disparo, Daño al As y Línea de Visión 3D Real ---------------- */
-function shoot(origin, dir, muzzlePos) {
+function triggerWeaponSpecial() {
   if (state !== 'playing') return;
+  initAudio();
+  switch (W.id) {
+    case 'sniper':
+      weaponState.sniperLaser = !weaponState.sniperLaser;
+      sfx.selectorClick();
+      toast(weaponState.sniperLaser ? '🔴 Láser balístico ACTIVADO (-70% deriva)' : '⚫ Láser balístico APAGADO');
+      break;
+    case 'carbine': {
+      const order = ['burst3', 'auto', 'semi'];
+      weaponState.carbineMode = order[(order.indexOf(weaponState.carbineMode) + 1) % order.length];
+      weaponState.carbineBurstLeft = 0;
+      sfx.selectorClick();
+      toast(
+        weaponState.carbineMode === 'burst3'
+          ? '⚡ Carabina: RÁFAGA ×3 + Láser verde'
+          : weaponState.carbineMode === 'semi'
+            ? '🎯 Carabina: SEMI precisión (+25% cabeza)'
+            : '🔥 Carabina: AUTOMÁTICO continuo'
+      );
+      break;
+    }
+    case 'lmg':
+      if (weaponState.lmgHeat > 0.22) {
+        weaponState.lmgHeat = 0;
+        weaponState.lmgOverheated = false;
+        weaponState.lmgOverheatT = 0;
+        sfx.steamVent();
+        const vPos = renderer.xr.isPresenting ? muzzle.getWorldPosition(V2) : camera.getWorldPosition(V2).addScaledVector(camera.getWorldDirection(V3), 0.7);
+        puffAt(vPos, 0.75, 0xd8eef5, 0.6, 1.5);
+        toast('💨 Cañón ventilado · Temperatura 0%');
+      } else {
+        weaponState.lmgTurbo = !weaponState.lmgTurbo;
+        sfx.selectorClick();
+        toast(weaponState.lmgTurbo ? '🔥 Cadencia TURBO (900 RPM)' : '🔥 Cadencia ESTÁNDAR controlada');
+      }
+      break;
+    case 'bazooka':
+      weaponState.bazookaGuided = !weaponState.bazookaGuided;
+      sfx.selectorClick();
+      toast(weaponState.bazookaGuided ? '🟠 Bazooka: GUIADO LÁSER (SACLOS)' : '🚀 Bazooka: TIRO LIBRE veloz');
+      break;
+    case 'mosin':
+      weaponState.mosinAp = !weaponState.mosinAp;
+      sfx.selectorClick();
+      toast(weaponState.mosinAp ? '✨ Mosin: Munición PERFORANTE AP (atraviesa y ×2 al As)' : '★ Mosin: Munición ESTÁNDAR');
+      break;
+    case 'm28':
+      if (!weaponState.m28Focus && breathStamina < 0.8) {
+        toast('😮‍💨 Sin aliento para Ojo Ártico');
+        return;
+      }
+      weaponState.m28Focus = !weaponState.m28Focus;
+      sfx.selectorClick();
+      toast(weaponState.m28Focus ? '❄️ Ojo Ártico ACTIVADO (cámara lenta)' : '❄️ Ojo Ártico desactivado');
+      break;
+    case 'wa2000':
+      weaponState.waThermal = !weaponState.waThermal;
+      sfx.selectorClick();
+      toast(weaponState.waThermal ? '🟢 Visor TÉRMICO esmeralda ON' : '🟢 Visor clásico + Láser táctico');
+      break;
+  }
+  updateFlatScopeSvg(W);
+  syncWeaponAttachments();
+  drawRifleHud();
+  updateHUD();
+  updateAmmoCorner(true);
+}
+
+function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
+  if (state !== 'playing') return;
+  if (W.id === 'lmg' && weaponState.lmgOverheated) {
+    if (fireCd <= 0) {
+      sfx.empty();
+      fireCd = 0.28;
+      toast('🔥 ¡Cañón sobrecalentado! Pulsá [V] para ventilar', 'bad');
+    }
+    return;
+  }
   if (reloading || ammo <= 0) {
     if (fireCd <= 0) {
       sfx.empty();
       fireCd = 0.25;
+      if (!reloading && ammo <= 0) {
+        ammoAlertT = 0.8;
+        if (renderer.xr.isPresenting) haptic(0.28, 25);
+        updateAmmoCorner(true);
+        if (isManualReloadActive() && time - lastEmptyToastT > 1.8) {
+          lastEmptyToastT = time;
+          toast(renderer.xr.isPresenting ? '🔄 ¡Sin balas! Apretá [A] o acercá mano + Grip' : '🔄 ¡Sin balas! Pulsá [R] para recargar', 'bad');
+        }
+      }
     }
     return;
   }
@@ -3585,35 +5076,110 @@ function shoot(origin, dir, muzzlePos) {
 
   ammo--;
   roundShots++;
-  fireCd = W.fireInterval;
+
+  const isLmg = W.id === 'lmg';
+  const isCarbine = W.id === 'carbine';
+  const isMosinAp = W.id === 'mosin' && weaponState.mosinAp;
+
+  let effInterval = W.fireInterval;
+  if (isLmg && weaponState.lmgTurbo) effInterval = 0.068;
+  else if (isCarbine && weaponState.carbineMode === 'burst3' && !isBurstFollowup) effInterval = 0.34;
+  else if (isCarbine && weaponState.carbineMode === 'semi') effInterval = 0.14;
+  else if (isMosinAp) effInterval = W.fireInterval + 0.18;
+  fireCd = effInterval;
+
+  if (isCarbine && weaponState.carbineMode === 'burst3' && !isBurstFollowup && ammo > 0) {
+    weaponState.carbineBurstLeft = Math.min(2, ammo);
+    weaponState.carbineBurstCd = 0.065;
+  }
+
+  if (isLmg) {
+    weaponState.lmgHeat = Math.min(1.0, weaponState.lmgHeat + (weaponState.lmgTurbo ? 0.065 : 0.052));
+    if (weaponState.lmgHeat >= 1.0) {
+      weaponState.lmgOverheated = true;
+      weaponState.lmgOverheatT = 1.85;
+      sfx.steamVent();
+      toast('🔥 ¡Cañón sobrecalentado! Pulsá [V] para ventilar', 'bad');
+    }
+  }
+
   sfx.shot(W);
+  if (W.id === 'sniper') {
+    setTimeout(() => {
+      if (state === 'playing' && W.id === 'sniper' && !reloading) sfx.cock(null);
+    }, 260);
+  }
   hapticDual(W.rocket ? 1.0 : W.id === 'sniper' || W.id === 'mosin' ? 0.95 : 0.45, W.rocket ? 0.8 : 0.42, W.rocket ? 110 : 55);
-  recoil = W.rocket ? 1.25 : W.id === 'lmg' ? 0.45 : 0.95;
-  kick = Math.min(0.05, kick + W.recoilKick * (fovNow / 72 + 0.18));
+
+  let recoilMul = 1.0;
+  if (isLmg && weaponState.lmgBipod) recoilMul = 0.40;
+  else if (isCarbine && weaponState.carbineMode === 'burst3') recoilMul = 0.58;
+  else if (isMosinAp) recoilMul = 1.25;
+  if (vrTwoHandBrace) recoilMul *= 0.55;
+  recoil = (W.rocket ? 1.25 : W.id === 'lmg' ? 0.45 : 0.95) * recoilMul;
+  kick = Math.min(0.05, kick + W.recoilKick * recoilMul * (fovNow / 72 + 0.18));
+
+  const pKick = (W.pitchKick ?? 0.014) * recoilMul;
+  const yKick = (W.yawKick ?? 0.004) * recoilMul;
+  if (!renderer.xr.isPresenting) {
+    pitch = Math.max(-1.25, Math.min(1.25, pitch + pKick));
+    yaw += rand(-1, 1) * yKick;
+  } else {
+    vrRecoilPitch = Math.min(0.28, vrRecoilPitch + pKick * 1.45);
+    vrRecoilYaw = Math.max(-0.16, Math.min(0.16, vrRecoilYaw + rand(-1, 1) * yKick * 1.35));
+  }
 
   const shotDir = dir.clone();
-  if (W.spread > 0) {
-    const sp = scoped ? W.spread * 0.42 : W.spread;
-    shotDir.x += rand(-sp, sp);
-    shotDir.y += rand(-sp, sp);
-    shotDir.z += rand(-sp, sp);
+  let baseSpread = W.spread || 0;
+  if (isCarbine && weaponState.carbineMode === 'semi') baseSpread = 0.0002;
+  else if (isCarbine && weaponState.carbineMode === 'burst3') baseSpread *= 0.55;
+  else if (isLmg && weaponState.lmgBipod) baseSpread *= 0.40;
+  const moveFactor = playerMoveSpeed * (W.id === 'sniper' || W.id === 'mosin' ? 0.0042 : W.id === 'lmg' ? 0.0048 : 0.0018);
+  const hipMul = scoped || scopeRenderedActive ? 0.45 : 1.15;
+  const effSpread = (baseSpread + aimBloom * recoilMul) * hipMul + moveFactor;
+  if (effSpread > 0) {
+    shotDir.x += rand(-effSpread, effSpread);
+    shotDir.y += rand(-effSpread, effSpread);
+    shotDir.z += rand(-effSpread, effSpread);
     shotDir.normalize();
   }
-  const stabilized = (breathHeld && !breathExhausted) || vrTwoHandBrace;
+  aimBloom = Math.min(W.maxBloom ?? 0.015, aimBloom + (W.bloomPerShot ?? 0.003) * recoilMul);
+  const stabilized = (breathHeld && !breathExhausted) || vrTwoHandBrace || (W.id === 'm28' && weaponState.m28Focus);
+  const sniperLaserAid = W.id === 'sniper' && weaponState.sniperLaser;
   if (!W.rocket && !stabilized && currentRangeM > 75) {
-    const tFl = (currentRangeM - 70) / 360;
+    const tFl = ((currentRangeM - 70) / 360) * (sniperLaserAid ? 0.30 : 1.0);
     shotDir.y -= 0.0020 * tFl;
     shotDir.x += (currentWindMps * 0.00042) * tFl;
     shotDir.normalize();
   }
 
   if (W.rocket) {
+    ray.set(origin, shotDir);
+    ray.far = 0.55;
+    for (const gh of ray.intersectObjects(rayList, false)) {
+      if (gh.object.userData?.breakableGlass) shatterGlass(gh.object, gh.point, shotDir);
+    }
     const visStart = muzzlePos || origin.clone().addScaledVector(shotDir, 0.7).add(new THREE.Vector3(0, -0.14, 0));
+    const backblast = origin.clone().addScaledVector(shotDir, -0.45);
     flashAt(visStart, 0xffb35c, 0.65, 0.1);
     puffAt(visStart, 0.55, 0xc8c0b4, 0.5, 1.5);
-    spawnRocket(origin.clone().addScaledVector(shotDir, 0.35), shotDir, visStart);
-    if (ammo <= 0) reload();
+    puffAt(backblast, 0.85, 0xa8a095, 0.45, 1.8);
+    spawnRocket(origin.clone().addScaledVector(shotDir, 0.35), shotDir, visStart, weaponState.bazookaGuided);
+    if (isLimitedAmmoActive()) weaponInventory.set(W.id, { mag: ammo, reserve: reserveAmmo });
+    if (ammo <= 0) {
+      if (isLimitedAmmoActive() && reserveAmmo <= 0) {
+        ammoAlertT = 0.9;
+        sfx.empty();
+        toast('📦 ¡Sin cohetes de reserva! Cambiá de arma en el Armero', 'bad');
+      } else if (!isManualReloadActive()) reload();
+      else {
+        ammoAlertT = 0.85;
+        sfx.empty();
+      }
+    }
+    syncWeaponAttachments();
     updateHUD();
+    updateAmmoCorner(true);
     return;
   }
 
@@ -3625,15 +5191,28 @@ function shoot(origin, dir, muzzlePos) {
   ray.far = 1400;
   const hits = ray.intersectObjects(rayList, false);
   let end = origin.clone().addScaledVector(shotDir, 600);
+  let pierceLeft = isMosinAp ? 1 : 0;
+  const hitTargetsSet = new Set();
+
   for (const h of hits) {
     if (h.object.userData?.breakableGlass) {
       shatterGlass(h.object, h.point, shotDir);
       continue;
     }
+    if (isMosinAp && h.object.userData?.isWindowFrame) {
+      spawnSparks(h.point, 6);
+      continue;
+    }
     end = h.point;
     const t = h.object.userData.t;
     if (t) {
+      if (hitTargetsSet.has(t)) continue;
+      hitTargetsSet.add(t);
       onHitTarget(t, !!h.object.userData.head, Math.round(h.distance), h.point);
+      if (pierceLeft > 0) {
+        pierceLeft--;
+        continue;
+      }
     } else {
       if (h.face?.normal) {
         _decalNormalMat.getNormalMatrix(h.object.matrixWorld);
@@ -3663,23 +5242,93 @@ function shoot(origin, dir, muzzlePos) {
           }
         }
       }
+      if (isLmg) {
+        let suppressedAny = false;
+        for (const tg of targets) {
+          if (tg.type === 'enemy' && (tg.state === 'aim' || tg.state === 'burst')) {
+            if (targetPos(tg).distanceTo(h.point) < 3.2) {
+              tg.t = Math.max(0, tg.t - 0.85);
+              suppressedAny = true;
+            }
+          }
+        }
+        if (suppressedAny && time - lastSuppressToastT > 2.8) {
+          lastSuppressToastT = time;
+          toast('🔥 Fuego de supresión frenó al tirador');
+        }
+      }
     }
     break;
   }
   const traceStart = muzzlePos || origin.clone().addScaledVector(shotDir, 0.6).add(new THREE.Vector3(0.08, -0.1, 0));
-  addStreak(traceStart, end, W.silenced ? 0x9ef5d8 : 0xffe2a0, 0.075);
+  const traceCol = isMosinAp ? 0xfff2a8 : W.silenced ? 0x9ef5d8 : 0xffe2a0;
+  addStreak(traceStart, end, traceCol, isMosinAp ? 0.11 : 0.075);
   if (muzzlePos && !W.silenced) flashAt(muzzlePos, 0xffc46b, 0.24, 0.05);
 
-  if (ammo <= 0) reload();
+  if (isLimitedAmmoActive()) weaponInventory.set(W.id, { mag: ammo, reserve: reserveAmmo });
+  if (ammo <= 0) {
+    if (isLimitedAmmoActive() && reserveAmmo <= 0) {
+      ammoAlertT = 0.9;
+      sfx.empty();
+      toast('📦 ¡Sin munición de reserva! Andá al Armero a cambiar de arma', 'bad');
+    } else if (!isManualReloadActive()) reload();
+    else {
+      ammoAlertT = 0.85;
+      sfx.empty();
+    }
+  }
+  syncWeaponAttachments();
   updateHUD();
+  updateAmmoCorner(true);
 }
 
 function reload() {
-  if (reloading) return;
+  if (reloading) {
+    if (!activeReloadTried && reloadDur > 0) {
+      activeReloadTried = true;
+      const prog = 1 - reloadT / Math.max(0.01, reloadDur);
+      if (prog >= 0.42 && prog <= 0.72) {
+        reloading = false;
+        reloadT = 0;
+        if (isLimitedAmmoActive()) {
+          const take = Math.min(W.mag - ammo, reserveAmmo);
+          ammo += take;
+          reserveAmmo -= take;
+          weaponInventory.set(W.id, { mag: ammo, reserve: reserveAmmo });
+        } else {
+          ammo = W.mag;
+        }
+        weaponState.perfectReloadBonus = true;
+        sfx.cock(null);
+        sfx.hit(false);
+        if (renderer.xr.isPresenting) haptic(0.75, 45);
+        toast('⚡ ¡Recarga perfecta! +35 pts en el próximo impacto');
+        syncWeaponAttachments();
+        updateHUD();
+        updateAmmoCorner(true);
+      } else {
+        sfx.empty();
+      }
+    }
+    return;
+  }
+  if (ammo >= W.mag) return;
+  if (isLimitedAmmoActive() && reserveAmmo <= 0) {
+    sfx.empty();
+    ammoAlertT = 0.85;
+    updateAmmoCorner(true);
+    toast('📦 ¡Sin munición de reserva! Andá al Armero para cambiar de arma', 'bad');
+    return;
+  }
   reloading = true;
-  reloadT = W.reloadTime;
+  weaponState.carbineBurstLeft = 0;
+  reloadDur = W.reloadTime;
+  reloadT = reloadDur;
+  activeReloadTried = false;
   sfx.reload();
+  syncWeaponAttachments();
   updateHUD();
+  updateAmmoCorner(true);
 }
 
 function updateBossUI() {
@@ -3694,7 +5343,8 @@ function updateBossUI() {
 
 function damageAce(t, head, distM = 0) {
   if (!aceState || aceState.defeated) return;
-  const dmg = head ? 2 : 1;
+  const apBonus = W.id === 'mosin' && weaponState.mosinAp;
+  const dmg = head || apBonus ? 2 : 1;
   aceState.hp = Math.max(0, aceState.hp - dmg);
   sfx.hit(head);
   updateBossUI();
@@ -3736,6 +5386,18 @@ function triggerBulletTime(duration = 0.72, reason = 'head') {
   }
 }
 
+function calcShotDamage(w, head, distM = 0) {
+  let dmg = head ? (w.dmgHead ?? 160) : (w.dmgBody ?? 100);
+  const eff = w.effRange ?? 140;
+  if (distM > eff) {
+    const falloff = Math.max(0.55, 1 - (distM - eff) / 140);
+    dmg *= falloff;
+  }
+  if (head && w.id === 'carbine' && weaponState.carbineMode === 'semi') dmg *= 1.2;
+  if (w.id === 'mosin' && weaponState.mosinAp) dmg *= 1.35;
+  return dmg;
+}
+
 function onHitTarget(t, head, distM = 0, hitPt = null) {
   const isPostedCover = t.state === 'cover' && t.stanceMode === 'posted_hidden';
   if (!(t.state === 'in' || t.state === 'idle' || t.state === 'aim' || t.state === 'burst' || t.state === 'reload' || isPostedCover)) return;
@@ -3758,12 +5420,29 @@ function onHitTarget(t, head, distM = 0, hitPt = null) {
   }
   if (t.type === 'enemy') {
     roundHits++;
+    const dmg = calcShotDamage(W, head, distM);
+    t.hp = Math.max(0, (t.hp ?? 100) - dmg);
+    if (t.hp > 0) {
+      t.flinchT = 0.35;
+      t.t = Math.max(0, t.t - 0.55);
+      const pt = hitPt || targetPos(t);
+      spawnSparks(pt, 6);
+      puffAt(pt, 0.5, 0xa89f96, 0.4, 1.3);
+      sfx.armorHit(pt);
+      toast(`💥 Impacto (${Math.ceil(t.hp)}% vida restante) · apuntá a la cabeza`);
+      updateHUD();
+      return;
+    }
     kills++;
     streak++;
     const mult = streak >= 6 ? 2.5 : streak >= 4 ? 2.0 : streak >= 2 ? 1.5 : streak >= 1 ? 1.25 : 1.0;
-    const basePts = head ? W.headPts : W.bodyPts;
+    const basePts = head
+      ? (W.id === 'carbine' && weaponState.carbineMode === 'semi' ? Math.round(W.headPts * 1.25) : W.headPts)
+      : W.bodyPts;
     const roleBonus = (t.role === 'spotter' ? 60 : t.role === 'suppressor' ? 70 : 0) + (isPostedCover ? 35 : 0);
-    const pts = Math.round((basePts + roleBonus) * mult);
+    const reloadBonus = weaponState.perfectReloadBonus ? 35 : 0;
+    weaponState.perfectReloadBonus = false;
+    const pts = Math.round((basePts + roleBonus) * mult) + reloadBonus;
     score += pts;
     if (t.role === 'spotter' && t.building) t.building.spotterBoostUntil = 0;
     if (head) triggerBulletTime(distM >= 45 ? 0.8 : 0.65, 'head');
@@ -4497,6 +6176,7 @@ function prepareCurrentContext() {
     ensureValidWeapon();
   }
   applyWeaponVisuals();
+  populateArmoryRack();
 }
 
 function resetPlayerToMapSpawn() {
@@ -4548,9 +6228,18 @@ function computeMissionWind() {
 function startPlay() {
   for (const rk of rockets.slice()) scene.remove(rk.grp);
   rockets.length = 0;
+  clearGrenades();
   clearEnemyTracers();
   clearShards();
+  clearDebris();
   clearDecals();
+  world.resetDestructibleCovers();
+  playerCampTime = 0;
+  aimBloom = 0;
+  vrRecoilPitch = 0;
+  vrRecoilYaw = 0;
+  sprintHeld = false;
+  vrSprintActive = false;
   shells.length = 0;
   sparks.length = 0;
   shellInst.userData.hadActive = true;
@@ -4587,9 +6276,29 @@ function startPlay() {
   streak = 0;
   currentRangeM = 0;
   currentWindMps = computeMissionWind();
-  ammo = W.mag;
+  weaponInventory.clear();
+  for (const wp of WEAPONS) {
+    weaponInventory.set(wp.id, { mag: wp.mag, reserve: wp.reserve ?? wp.mag * 2 });
+  }
+  const initInv = weaponInventory.get(W.id) || { mag: W.mag, reserve: W.reserve ?? W.mag * 2 };
+  ammo = initInv.mag;
+  reserveAmmo = initInv.reserve;
+  grenadeCount = 3;
+  armoryGrenadeRefills = 1;
   reloading = false;
+  reloadT = 0;
+  activeReloadTried = false;
+  ammoAlertT = 0;
   fireCd = 0;
+  weaponState.carbineBurstLeft = 0;
+  weaponState.carbineBurstCd = 0;
+  weaponState.lmgHeat = 0;
+  weaponState.lmgOverheated = false;
+  weaponState.lmgOverheatT = 0;
+  weaponState.lmgBipod = false;
+  weaponState.m28Focus = false;
+  weaponState.perfectReloadBonus = false;
+  populateArmoryRack();
   slowMoT = 0;
   slowMoDur = 0;
   slowMoCd = 0;
@@ -4686,6 +6395,11 @@ function endPlayUI() {
   vrInfoCard.visible = false;
   infoBadgeInst.visible = false;
   $('cross').hidden = true;
+  if ($('ammoCorner')) $('ammoCorner').hidden = true;
+  weaponLaserLine.visible = false;
+  weaponLaserDot.visible = false;
+  clearGrenades();
+  $('scope').classList.remove('thermal-on');
   $('scope').hidden = true;
   $('touch').hidden = true;
   $('bossBar').hidden = true;
@@ -4710,6 +6424,7 @@ function hideActive() {
   }
   for (const rk of rockets.slice()) scene.remove(rk.grp);
   rockets.length = 0;
+  clearGrenades();
   clearEnemyTracers();
 }
 
@@ -4935,6 +6650,7 @@ function showMenu() {
   $('bModeCamp').setAttribute('aria-pressed', String(gameMode === 'camp'));
   $('opsPanel').hidden = gameMode !== 'ops';
   $('campPanel').hidden = gameMode !== 'camp';
+  syncOpsArmoryUI();
 
   if (gameMode === 'ops') {
     const opsBox = $('ops');
@@ -5030,6 +6746,7 @@ function showMenu() {
       : 'Probá «Duelo en Stalingrado (1942)» u otra Operación Especial, o pasá a Campaña Urbana.';
 
   prepareCurrentContext();
+  syncManualReloadUI();
   vrBadge = gameMode === 'ops' ? SPECIAL_OPS[opIdx].era.toUpperCase() : 'CAMPAÑA URBANA';
   vrTitle = gameMode === 'ops' ? SPECIAL_OPS[opIdx].name.toUpperCase() : 'VENTANA ROJA';
   vrLines = gameMode === 'ops' ? [SPECIAL_OPS[opIdx].subtitle] : [`Nivel ${sel + 1}: ${LEVELS[sel].name}`];
@@ -5077,12 +6794,14 @@ function drawToastVR() {
 const hearts = () => '♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, maxLives - lives));
 function bulletsText() {
   if (reloading) return 'RECARGANDO…';
-  if (W.mag <= 8) return '▮'.repeat(ammo) + '▯'.repeat(W.mag - ammo);
-  return `${ammo}/${W.mag}`;
+  if (isLimitedAmmoActive()) return `${ammo}+${reserveAmmo} · 💣${grenadeCount}`;
+  if (W.mag <= 8) return `${'▮'.repeat(ammo) + '▯'.repeat(W.mag - ammo)} · 💣${grenadeCount}`;
+  return `${ammo}/${W.mag} · 💣${grenadeCount}`;
 }
 function stanceLabel() {
   const y = dolly.position.y, h = getLocalHeadHeight();
-  const post = h < 0.62 ? 'CUERPO A TIERRA' : h < 1.18 ? 'AGACHADO' : 'DE PIE';
+  const sprinting = !scoped && !scopeRenderedActive && playerMoveSpeed > 4.1;
+  const post = sprinting ? 'CORRIENDO' : h < 0.62 ? 'CUERPO A TIERRA' : h < 1.18 ? 'AGACHADO' : 'DE PIE';
   return y > 0.35 ? `${post} · ALTURA +${y.toFixed(1)}M` : post;
 }
 
@@ -5102,7 +6821,9 @@ function updateHUD() {
   }
   $('hLives').textContent = hearts();
   $('hAmmo').textContent = bulletsText();
+  if ($('hSpecBtn')) $('hSpecBtn').textContent = `⚙️ ${getWeaponSpecBadge(W)} (V)`;
   drawRifleHud();
+  updateAmmoCorner(true);
   const db = $('hDecoyBtn');
   if (db) {
     db.textContent = decoyActiveT > 0 ? '🪖 SEÑUELO ACTIVO' : decoyCdT > 0 ? `🪖 Señuelo (${Math.ceil(decoyCdT)}s)` : '🪖 Señuelo (T)';
@@ -5117,7 +6838,7 @@ function updateHUD() {
 
 function drawPanel() {
   const aceHp = aceState && !aceState.defeated ? aceState.hp : -1;
-  const key = `${state}|${activeMapId}|${levelIdx}|${kills}/${L.kills}|${aceHp}|${lives}|${W.id}|${ammo}|${reloading ? 1 : 0}|${stanceLabel()}|${score}|${spots.length}|${camOK() ? 1 : 0}|${mrLightTip}`;
+  const key = `${state}|${gameMode}|${activeMapId}|${levelIdx}|${kills}/${L.kills}|${aceHp}|${lives}|${W.id}|${ammo}/${reserveAmmo}|${grenadeCount}|${reloading ? 1 : 0}|${stanceLabel()}|${score}|${spots.length}|${camOK() ? 1 : 0}|${mrLightTip}`;
   if (key === lastPanelKey) return;
   lastPanelKey = key;
 
@@ -5187,9 +6908,10 @@ function drawPanel() {
 }
 
 const VR_BTNS = [
-  { id: 'play', label: '▶ JUGAR / SEG.', x: 64, y: 536, w: 288, h: 64 },
-  { id: 'hud', label: '👁️ HUD', x: 368, y: 536, w: 288, h: 64 },
-  { id: 'turn', label: '🔄 GIRO', x: 672, y: 536, w: 288, h: 64 },
+  { id: 'play', label: '▶ JUGAR / SEG.', x: 64, y: 536, w: 212, h: 64 },
+  { id: 'reload', label: '🔄 REC.', x: 292, y: 536, w: 212, h: 64 },
+  { id: 'hud', label: '👁️ HUD', x: 520, y: 536, w: 212, h: 64 },
+  { id: 'turn', label: '🔄 GIRO', x: 748, y: 536, w: 212, h: 64 },
   { id: 'weapon', label: '🔫 ARMA', x: 64, y: 614, w: 212, h: 64 },
   { id: 'map', label: '🗺 MAPA', x: 292, y: 614, w: 212, h: 64 },
   { id: 'perf', label: '📊 FPS', x: 520, y: 614, w: 212, h: 64 },
@@ -5199,6 +6921,8 @@ const VR_BTNS = [
 function invokeVrButton(id) {
   if (id === 'play') {
     if (vrAction) vrAction();
+  } else if (id === 'reload') {
+    toggleManualReloadInGame();
   } else if (id === 'hud') {
     setHudVisible(!hudVisible);
     toast(hudVisible ? '👁️ HUD táctico visible' : '👁️ HUD táctico oculto');
@@ -5279,13 +7003,13 @@ function drawAlertVR() {
     g.font = `700 21px ${mono}`;
     g.fillText('🎮 QUÉ APRETAR (QUEST 3)', 536, 182);
     const rightLines = [
-      '• GATILLO: disparar (y ❓ AYUDA).',
-      '• STICK DER.: rotar vista (360°/↑↓).',
-      '• STICK IZQ.: caminar / cubrirse.',
+      '• GATILLO: disparar · MANO LIBRE: [GAT] + [GRIP] granada.',
+      '• STICK DER.: rotar vista · STICK IZQ.: mover.',
       '• GRIP DER + STICK ↑↓: zoom de mira.',
-      '• 2 MANOS CERCA: estabiliza pulso.',
+      '• TOQUE GRIP: modo especial del arma.',
       '• [X] o 2 GRIP: subir escaleras/cajas.',
-      '• [A]: recargar · [B]: arma · [STICK]: señuelo.',
+      '• [A] o GRIP CERCA: recargar.',
+      '• [B] o GRIP EN ARMERO: cambiar arma.',
       '• [Y] o disparar a ❓ AYUDA: esta guía.'
     ];
     g.fillStyle = '#ece6d6';
@@ -5344,8 +7068,10 @@ function drawAlertVR() {
     g.font = `700 20px ${mono}`;
     const txt = btn.id === 'play'
       ? `▶ ${(vrPrompt || 'JUGAR').toUpperCase()}`
-      : btn.id === 'hud'
-        ? `👁️ HUD: ${hudVisible ? 'VISIBLE' : 'OCULTO'}`
+      : btn.id === 'reload'
+        ? `🔄 REC: ${isManualReloadActive() ? 'MANUAL' : 'AUTO'}`
+        : btn.id === 'hud'
+          ? `👁️ HUD: ${hudVisible ? 'VISIBLE' : 'OCULTO'}`
         : btn.id === 'turn'
           ? `🔄 GIRO: ${vrTurnMul.toFixed(1)}×`
           : btn.id === 'perf'
@@ -5471,6 +7197,11 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!flatPlaying()) return;
   initAudio();
   if (e.pointerType === 'mouse') {
+    if (e.button === 1) {
+      e.preventDefault();
+      triggerWeaponSpecial();
+      return;
+    }
     if (e.button === 2) {
       scoped = true;
       return;
@@ -5545,7 +7276,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (!flatPlaying()) return;
   if (k === 'e') scoped = !scoped;
-  else if (k === 'shift') breathHeld = true;
+  else if (k === 'shift') {
+    breathHeld = true;
+    sprintHeld = true;
+  }
   else if (k === 't') useDecoy();
   else if (k === 'w' || k === 'arrowup') flatKeys.w = true;
   else if (k === 's' || k === 'arrowdown') flatKeys.s = true;
@@ -5557,25 +7291,54 @@ window.addEventListener('keydown', (e) => {
   } else if (k === 'z') {
     flatStance = flatStance === 2 ? 0 : 2;
     updateHUD();
-  } else if (k === 'f') tryButtonClimb();
+  } else if (k === 'f') {
+    if (!tryButtonClimb() && isCampaignArmoryActive()) {
+      const slot = getNearestArmorySlot();
+      if (slot) swapWithArmorySlot(slot.slotIdx);
+    }
+  } else if (k === 'g') {
+    if (!e.repeat && !grenadeCharging) {
+      if (grenadeCount <= 0) {
+        sfx.empty();
+        toast('💣 Sin granadas disponibles', 'bad');
+      } else {
+        grenadeCharging = true;
+        grenadeChargeT = 0;
+        sfx.grenadePin();
+      }
+    }
+  } else if (k === 'v') triggerWeaponSpecial();
   else if (k === 'q') cycleWeapon();
   else if (k >= '1' && k <= '7') {
     const idx = Number(k) - 1;
     if (idx < WEAPONS.length && isWeaponUnlocked(idx)) {
+      if (isCampaignArmoryActive()) {
+        const sl = armorySlots.find((s) => s.weaponIdx === idx);
+        if (sl && getNearestArmorySlot()) {
+          swapWithArmorySlot(sl.slotIdx);
+        } else {
+          toast('📦 Acercate al Armero táctico (en el refugio) para cambiar por esa arma');
+        }
+        return;
+      }
       weaponIdx = idx;
       W = WEAPONS[idx];
       store.set('vr.weapon', W.id);
       reloading = false;
       ammo = W.mag;
+      reserveAmmo = W.reserve ?? W.mag * 2;
+      weaponState.carbineBurstLeft = 0;
+      weaponState.m28Focus = false;
+      weaponState.perfectReloadBonus = false;
       applyWeaponVisuals();
       updateHUD();
-      toast(`${W.icon} ${W.name}`);
+      toast(`${W.icon} ${W.name} · ${getWeaponSpecBadge(W)}`);
     } else if (idx < WEAPONS.length) {
       const wp = WEAPONS[idx];
       toast(wp.unlockOp ? 'Desbloqueala superando su Operación Especial' : `Se desbloquea en Nivel ${wp.unlockLv}`);
     }
   } else if (k === 'r') {
-    if (!reloading && ammo < W.mag) reload();
+    if (reloading || ammo < W.mag) reload();
   } else if (k === ' ') {
     e.preventDefault();
     initAudio();
@@ -5587,13 +7350,39 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   const k = e.key.toLowerCase();
-  if (k === 'shift') breathHeld = false;
+  if (k === 'shift') {
+    breathHeld = false;
+    sprintHeld = false;
+  }
   if (k === 'w' || k === 'arrowup') flatKeys.w = false;
   if (k === 's' || k === 'arrowdown') flatKeys.s = false;
   if (k === 'a' || k === 'arrowleft') flatKeys.a = false;
   if (k === 'd' || k === 'arrowright') flatKeys.d = false;
+  if (k === 'g' && grenadeCharging) releaseFlatGrenade();
   if (k === ' ') keyFireHeld = false;
 });
+
+function computeFlatGrenadeLaunch(outOrig, outVel) {
+  const spd = 3.6 + (Math.min(1.1, grenadeChargeT) / 1.1) * 26.4;
+  const fwd = camera.getWorldDirection(V2);
+  const rgt = new THREE.Vector3().crossVectors(fwd, _upAxis).normalize();
+  const launchDir = fwd.clone();
+  launchDir.y += 0.24;
+  launchDir.normalize();
+  outOrig.copy(camera.getWorldPosition(V1)).addScaledVector(rgt, 0.16).addScaledVector(_upAxis, -0.12).addScaledVector(launchDir, 0.35);
+  outVel.copy(launchDir).multiplyScalar(spd);
+}
+
+function releaseFlatGrenade() {
+  if (!grenadeCharging) return;
+  grenadeCharging = false;
+  hideGrenadePreview();
+  if (state === 'playing' && grenadeCount > 0) {
+    const o = new THREE.Vector3(), v = new THREE.Vector3();
+    computeFlatGrenadeLaunch(o, v);
+    throwGrenade(o, v);
+  }
+}
 
 const tPad = $('tPad'), tKnob = $('tKnob');
 tPad.addEventListener('pointerdown', (e) => {
@@ -5635,6 +7424,14 @@ $('tCrouch').addEventListener('pointerdown', (e) => {
   $('tCrouch').textContent = flatStance === 0 ? 'DE PIE' : flatStance === 1 ? 'AGACH.' : 'TIERRA';
   updateHUD();
 });
+if ($('tSprint')) {
+  $('tSprint').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    sprintHeld = !sprintHeld;
+    $('tSprint').textContent = sprintHeld ? 'CORRIENDO' : 'CORRER';
+  });
+}
 $('tDecoy').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   e.stopPropagation();
@@ -5652,6 +7449,45 @@ $('tWeapon').addEventListener('pointerdown', (e) => {
   initAudio();
   cycleWeapon();
 });
+if ($('tSpec')) {
+  $('tSpec').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    triggerWeaponSpecial();
+  });
+}
+if ($('tGren')) {
+  $('tGren').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    initAudio();
+    if (grenadeCount <= 0) {
+      sfx.empty();
+      toast('💣 Sin granadas disponibles', 'bad');
+      return;
+    }
+    grenadeCharging = true;
+    grenadeChargeT = 0.25;
+    sfx.grenadePin();
+  });
+  $('tGren').addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (grenadeCharging) releaseFlatGrenade();
+  });
+  $('tGren').addEventListener('pointercancel', () => {
+    grenadeCharging = false;
+    hideGrenadePreview();
+  });
+}
+if ($('tReload')) {
+  $('tReload').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    initAudio();
+    if (reloading || ammo < W.mag) reload();
+  });
+}
 $('tScope').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   e.stopPropagation();
@@ -5731,6 +7567,37 @@ if ($('helpToggleHudBtn')) {
     toast(hudVisible ? '👁️ HUD visible' : '👁️ HUD oculto');
   });
 }
+if ($('helpToggleReloadBtn')) {
+  $('helpToggleReloadBtn').addEventListener('click', () => {
+    toggleManualReloadInGame();
+  });
+}
+if ($('manualReloadSel')) {
+  $('manualReloadSel').value = manualReloadPref;
+  $('manualReloadSel').addEventListener('change', (e) => {
+    setManualReloadPref(e.target.value);
+  });
+}
+if ($('opsArmoryCheck')) {
+  $('opsArmoryCheck').checked = opsArmoryEnabled;
+  $('opsArmoryCheck').addEventListener('change', (e) => {
+    setOpsArmoryEnabled(e.target.checked);
+  });
+}
+if ($('helpToggleOpsArmoryBtn')) {
+  $('helpToggleOpsArmoryBtn').addEventListener('click', () => {
+    setOpsArmoryEnabled(!opsArmoryEnabled);
+    toast(opsArmoryEnabled ? '📦 Armero y munición acotada en Op. Esp.: ACTIVADO' : '📦 Armero en Op. Esp.: DESACTIVADO');
+  });
+}
+if ($('ammoCorner')) {
+  $('ammoCorner').addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('ammoCorner').addEventListener('click', (e) => {
+    e.stopPropagation();
+    initAudio();
+    if (state === 'playing' && (reloading || ammo < W.mag)) reload();
+  });
+}
 if ($('helpTogglePerfBtn')) {
   $('helpTogglePerfBtn').addEventListener('click', () => {
     setPerfVisible(!perfVisible);
@@ -5790,6 +7657,25 @@ $('hWeapBtn').addEventListener('click', () => {
   initAudio();
   cycleWeapon();
 });
+if ($('hSpecBtn')) {
+  $('hSpecBtn').addEventListener('click', () => {
+    triggerWeaponSpecial();
+  });
+}
+if ($('hGrenBtn')) {
+  $('hGrenBtn').addEventListener('click', () => {
+    initAudio();
+    if (grenadeCount <= 0) {
+      sfx.empty();
+      toast('💣 Sin granadas disponibles', 'bad');
+      return;
+    }
+    grenadeCharging = true;
+    grenadeChargeT = 0.32;
+    sfx.grenadePin();
+    releaseFlatGrenade();
+  });
+}
 $('hClimbBtn').addEventListener('click', () => {
   initAudio();
   tryButtonClimb();
@@ -5926,9 +7812,23 @@ if ($('bSplatClear')) {
 setMusic(musicOn);
 
 function updateFlatCam(dt) {
-  const holding = breathHeld && !breathExhausted && scoped;
-  const targetFov = scoped ? (W.scopeFovFlat * (holding ? 0.85 : 1)) / scopeZoomFactor : 72;
-  fovNow += (targetFov - fovNow) * Math.min(1, dt * 12);
+  const holding = (breathHeld && !breathExhausted && scoped) || (W.id === 'm28' && weaponState.m28Focus);
+  const arcticZoom = W.id === 'm28' && weaponState.m28Focus ? 1.35 : 1.0;
+
+  let mx = (flatKeys.d ? 1 : 0) - (flatKeys.a ? 1 : 0) + touchVec.x;
+  let my = (flatKeys.s ? 1 : 0) - (flatKeys.w ? 1 : 0) + touchVec.y;
+  const mag = Math.hypot(mx, my);
+  if (mag > 1) {
+    mx /= mag;
+    my /= mag;
+  }
+  const canSprint = state === 'playing' && sprintHeld && !scoped && mag > 0.05 && !breathExhausted;
+  if (canSprint && flatStance > 0) flatStance = 0;
+
+  const baseTargetFov = scoped
+    ? (W.scopeFovFlat * (holding ? 0.85 : 1)) / (scopeZoomFactor * arcticZoom)
+    : (canSprint ? 77 : 72);
+  fovNow += (baseTargetFov - fovNow) * Math.min(1, dt * 12);
   if (Math.abs(camera.fov - fovNow) > 0.01) {
     camera.fov = fovNow;
     camera.updateProjectionMatrix();
@@ -5936,22 +7836,21 @@ function updateFlatCam(dt) {
   kick = Math.max(0, kick - dt * 0.09);
 
   if (state === 'playing') {
-    let mx = (flatKeys.d ? 1 : 0) - (flatKeys.a ? 1 : 0) + touchVec.x;
-    let my = (flatKeys.s ? 1 : 0) - (flatKeys.w ? 1 : 0) + touchVec.y;
-    const mag = Math.hypot(mx, my);
-    if (mag > 1) {
-      mx /= mag;
-      my /= mag;
-    }
     if (mag > 0.05) {
-      const spd = (flatStance === 2 ? 1.85 : flatStance === 1 ? 2.55 : 3.35) * dt;
+      const baseSpd = (flatStance === 2 ? 1.85 : flatStance === 1 ? 2.55 : 3.35) * (W.moveMul || 1.0);
+      const spdPerSec = baseSpd * (canSprint ? 1.62 : 1.0);
+      playerMoveSpeed = spdPerSec * Math.min(1, mag);
+      const spd = spdPerSec * dt;
       const sy = Math.sin(yaw), cy = Math.cos(yaw);
       movePlayerXZ((cy * mx + sy * my) * spd, (-sy * mx + cy * my) * spd);
+    } else {
+      playerMoveSpeed = 0;
     }
 
     const targetY = flatStance === 2 ? 0.34 : flatStance === 1 ? 0.96 : 1.62;
     camera.position.y += (targetY - camera.position.y) * Math.min(1, dt * 11);
     updateVerticalPhysics(dt);
+    resolveHeadWallCollision();
 
     const p = getPlayerWorldXZ();
     const nearC = findNearestClimbable(p.x, p.z, dolly.position.y);
@@ -5959,10 +7858,11 @@ function updateFlatCam(dt) {
     if (nearC) $('hClimbBtn').textContent = nearC.dir === 'up' ? `⬆ Subir ${nearC.c.label} (F)` : '⬇ Bajar escalera (F)';
     $('hStance').textContent = stanceLabel();
 
-    const swayAmp = scoped ? (holding ? 0.00015 : 0.0014) : 0;
+    const swayAmp = scoped ? (holding ? 0.00018 : (W.swayBase ?? 0.0014)) : 0;
     camera.rotation.set(pitch + Math.sin(time * 1.35) * swayAmp + kick, yaw + Math.sin(time * 0.9) * swayAmp * 1.3, 0);
     const showScope = scoped && fovNow < 34;
     $('scope').hidden = !showScope;
+    $('scope').classList.toggle('thermal-on', showScope && W.id === 'wa2000' && weaponState.waThermal);
     $('cross').hidden = showScope;
     if ($('topLeftBar')) $('topLeftBar').hidden = scoped;
   } else if (state === 'menu') {
@@ -5970,6 +7870,7 @@ function updateFlatCam(dt) {
     camera.position.set(0, 1.48, 0);
     camera.rotation.set(-0.02 + Math.sin(time * 0.07) * 0.025, Math.sin(time * 0.06) * 0.42, 0);
   } else {
+    $('scope').classList.remove('thermal-on');
     $('scope').hidden = true;
     $('cross').hidden = true;
   }
@@ -6133,6 +8034,10 @@ function onXREnd() {
   panel.visible = false;
   vrTechHud.visible = false;
   vrHelpBtn.visible = false;
+  vrAmmoCorner.visible = false;
+  weaponLaserLine.visible = false;
+  weaponLaserDot.visible = false;
+  clearGrenades();
   toastMesh.visible = false;
   alertMesh.visible = false;
   vrInfoCard.visible = false;
@@ -6167,13 +8072,32 @@ renderer.setAnimationLoop((now, xrFrame) => {
   if (slowMoCd > 0) slowMoCd = Math.max(0, slowMoCd - rawDt);
   if (overlayToggleCd > 0) overlayToggleCd = Math.max(0, overlayToggleCd - rawDt);
   const kOut = slowMoT > 0 && slowMoT < 0.22 ? 1 - slowMoT / 0.22 : 0;
-  const slowMoScale = slowMoT > 0 ? 0.26 + 0.74 * kOut : 1.0;
+  const arcticSlow = state === 'playing' && W.id === 'm28' && weaponState.m28Focus ? 0.55 : 1.0;
+  const slowMoScale = Math.min(arcticSlow, slowMoT > 0 ? 0.26 + 0.74 * kOut : 1.0);
   const dt = rawDt * slowMoScale;
-  $('slowmo')?.classList.toggle('on', slowMoT > 0 && !renderer.xr.isPresenting);
+  $('slowmo')?.classList.toggle('on', (slowMoT > 0 || arcticSlow < 1) && !renderer.xr.isPresenting);
   time += dt;
 
   if (state === 'playing') {
     roundTime += rawDt;
+    aimBloom = Math.max(0, aimBloom - rawDt * 0.042);
+    const pCur = getPlayerWorldXZ();
+    if (Math.hypot(pCur.x - playerCampPos.x, pCur.z - playerCampPos.z) > 1.5) {
+      playerCampPos.set(pCur.x, dolly.position.y, pCur.z);
+      playerCampTime = 0;
+    } else {
+      playerCampTime += rawDt;
+    }
+    if (playerMoveSpeed > 4.1) {
+      stepSfxT -= rawDt;
+      if (stepSfxT <= 0) {
+        stepSfxT = 0.34;
+        sfx.step();
+      }
+    } else {
+      stepSfxT = 0.05;
+    }
+    if (ammoAlertT > 0) ammoAlertT = Math.max(0, ammoAlertT - rawDt);
     if (pendingVictoryT > 0) {
       pendingVictoryT = Math.max(0, pendingVictoryT - rawDt);
       if (pendingVictoryT <= 0) {
@@ -6186,11 +8110,54 @@ renderer.setAnimationLoop((now, xrFrame) => {
       reloadT -= dt;
       if (reloadT <= 0) {
         reloading = false;
-        ammo = W.mag;
+        if (isLimitedAmmoActive()) {
+          const take = Math.min(W.mag - ammo, reserveAmmo);
+          ammo += take;
+          reserveAmmo -= take;
+          weaponInventory.set(W.id, { mag: ammo, reserve: reserveAmmo });
+        } else {
+          ammo = W.mag;
+        }
+        activeReloadTried = false;
+        syncWeaponAttachments();
         updateHUD();
       }
     }
-    if (W.auto && fireCd <= 0 && !reloading && ammo > 0) {
+    if (W.id === 'carbine' && weaponState.carbineBurstLeft > 0 && !reloading && ammo > 0) {
+      weaponState.carbineBurstCd -= dt;
+      if (weaponState.carbineBurstCd <= 0) {
+        weaponState.carbineBurstLeft--;
+        weaponState.carbineBurstCd = 0.065;
+        fireCd = 0;
+        if (renderer.xr.isPresenting) {
+          shoot(scopeCam.getWorldPosition(V1).clone(), scopeCam.getWorldDirection(V2).clone(), muzzle.getWorldPosition(V3).clone(), true);
+        } else {
+          shoot(camera.getWorldPosition(V1).clone(), camera.getWorldDirection(V2).clone(), null, true);
+        }
+      }
+    }
+    if (W.id === 'lmg') {
+      const headH = getLocalHeadHeight();
+      const pxz = getPlayerWorldXZ();
+      weaponState.lmgBipod = headH < 1.18 || pxz.z < -1.0;
+      if (weaponState.lmgOverheated) {
+        weaponState.lmgOverheatT -= rawDt;
+        weaponState.lmgHeat = Math.max(0, weaponState.lmgOverheatT / 1.85);
+        if (weaponState.lmgOverheatT <= 0) {
+          weaponState.lmgOverheated = false;
+          weaponState.lmgHeat = 0;
+          toast('🔥 Cañón enfriado · Listo para disparar');
+        }
+      } else if (weaponState.lmgHeat > 0) {
+        weaponState.lmgHeat = Math.max(0, weaponState.lmgHeat - rawDt * 0.24);
+      }
+      syncWeaponAttachments();
+    } else {
+      weaponState.lmgBipod = false;
+    }
+
+    const canAutoFire = W.auto && !(W.id === 'carbine' && weaponState.carbineMode !== 'auto');
+    if (canAutoFire && fireCd <= 0 && !reloading && ammo > 0) {
       if (renderer.xr.isPresenting && triggerHeldVR) fireFromVR();
       else if (!renderer.xr.isPresenting && (mouseFireHeld || keyFireHeld || touchFireHeld)) fireFlat();
     }
@@ -6201,18 +8168,31 @@ renderer.setAnimationLoop((now, xrFrame) => {
     }
     if (decoyCdT > 0) decoyCdT = Math.max(0, decoyCdT - dt);
 
-    if (breathHeld && !breathExhausted) {
-      breathStamina = Math.max(0, breathStamina - rawDt);
-      heartPulseT -= rawDt;
-      if (heartPulseT <= 0) {
-        heartPulseT = 0.95;
-        sfx.heartbeat();
-        if (renderer.xr.isPresenting) hapticDual(0.22, 0.16, 45);
+    const sprintingNow = playerMoveSpeed > 4.1;
+    const drainingBreath = (breathHeld && !breathExhausted && (scoped || scopeRenderedActive || !sprintingNow))
+      || (W.id === 'm28' && weaponState.m28Focus)
+      || sprintingNow;
+    if (drainingBreath) {
+      const drainRate = W.id === 'm28' && weaponState.m28Focus ? 0.85 : sprintingNow ? 0.55 : 1.0;
+      breathStamina = Math.max(0, breathStamina - rawDt * drainRate);
+      if (!sprintingNow) {
+        heartPulseT -= rawDt;
+        if (heartPulseT <= 0) {
+          heartPulseT = 0.95;
+          sfx.heartbeat();
+          if (renderer.xr.isPresenting) hapticDual(0.22, 0.16, 45);
+        }
       }
       if (breathStamina <= 0) {
         breathExhausted = true;
         breathHeld = false;
-        toast('😮‍💨 Sin aire… recuperando pulso');
+        vrSprintActive = false;
+        if (weaponState.m28Focus) {
+          weaponState.m28Focus = false;
+          toast('❄️ Ojo Ártico agotado · recuperando aliento');
+        } else {
+          toast('😮‍💨 Sin aire… recuperando pulso');
+        }
       }
     } else {
       breathStamina = Math.min(3.5, breathStamina + rawDt * 0.95);
@@ -6279,6 +8259,10 @@ renderer.setAnimationLoop((now, xrFrame) => {
     pollGamepads(rawDt);
     if (mode === 'vr' && state === 'playing') updateVerticalPhysics(rawDt);
     syncVrTurnRig();
+    if (mode === 'vr' && state === 'playing') {
+      resolveHeadWallCollision();
+      syncVrTurnRig();
+    }
     dolly.updateMatrixWorld(true);
 
     if (mode === 'mr') {
@@ -6309,8 +8293,12 @@ renderer.setAnimationLoop((now, xrFrame) => {
     }
 
     recoil = Math.max(0, recoil - rawDt * 8.5);
+    const recDecay = Math.exp(-rawDt * 7.5);
+    vrRecoilPitch *= recDecay;
+    vrRecoilYaw *= recDecay;
     rifle.position.z = recoil * 0.048;
-    rifle.rotation.x = recoil * 0.11;
+    rifle.rotation.x = recoil * 0.11 + vrRecoilPitch;
+    rifle.rotation.y = vrRecoilYaw;
     updateCenterAlertVR(rawDt);
 
     vrTechHud.visible = vrTechHudEnabled;
@@ -6344,7 +8332,35 @@ renderer.setAnimationLoop((now, xrFrame) => {
   }
 
   updateListener();
-  renderer.render(scene, camera);
+  updateWeaponLaser();
+  if (state === 'playing') {
+    if (vrHeldGrenade && renderer.xr.isPresenting) {
+      const c = vrHeldGrenade.ctrl;
+      const pos = heldGrenadeMesh.getWorldPosition(V1);
+      const prevVel = computeVrGrenadeVelocity(c, vrHeldGrenade.idx);
+      if (vrHeldGrenade.pinPulled) {
+        heldGrenadeObj.led.visible = Math.sin(time * 24) > 0;
+      } else {
+        heldGrenadeObj.led.visible = true;
+      }
+      updateGrenadePreview(pos, prevVel, vrHeldGrenade.pinPulled);
+    } else if (grenadeCharging && !renderer.xr.isPresenting) {
+      grenadeChargeT = Math.min(1.1, grenadeChargeT + rawDt);
+      const o = V1, v = new THREE.Vector3();
+      computeFlatGrenadeLaunch(o, v);
+      updateGrenadePreview(o, v, true);
+    } else {
+      hideGrenadePreview();
+    }
+    updateAmmoCorner(false);
+  }
+  const flatThermal = !renderer.xr.isPresenting && state === 'playing' && scoped && fovNow < 34 && W.id === 'wa2000' && weaponState.waThermal;
+  if (flatThermal) setThermalTargetsHighlight(true);
+  try {
+    renderer.render(scene, camera);
+  } finally {
+    if (flatThermal) setThermalTargetsHighlight(false);
+  }
 
   const workMs = Math.max(0.1, performance.now() - tFrameStart);
   if (workMs < 120) workTimeEmaMs = workTimeEmaMs * 0.9 + workMs * 0.1;

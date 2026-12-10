@@ -70,12 +70,12 @@
     },
     "bazooka": {
       "url": "./models/weapons/bazooka.glb",
-      "length": 1.08,
-      "forwardAxis": "y",
-      "upAxis": "z",
+      "length": 1.18,
+      "forwardAxis": "-z",
+      "upAxis": "y",
       "anchors": {
         "grip": [0, 0, 0],
-        "muzzle": [0, 0.032, -0.80],
+        "muzzle": [0, 0.025, -0.92],
         "scopeEye": [0, 0.084, -0.24]
       }
     }
