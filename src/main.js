@@ -339,7 +339,8 @@ function isCampaignArmoryActive() {
 function shouldShowAmmoCorner() {
   if (isManualReloadActive()) return true;
   if (isLimitedAmmoActive() && (ammo <= 0 || reserveAmmo <= 0)) return true;
-  if (grenadeCharging || !!vrHeldGrenade) return true;
+  if (grenadeCharging || !!vrHeldGrenade || reloading || ammo < W.mag) return true;
+  if (state === 'playing' && roundTime < 14) return true;
   return false;
 }
 function ammoPairText() {
@@ -1262,12 +1263,12 @@ vrHelpBtn.visible = false;
 camera.add(vrHelpBtn);
 
 const vrAmmoCanvas = document.createElement('canvas');
-vrAmmoCanvas.width = 360;
-vrAmmoCanvas.height = 172;
+vrAmmoCanvas.width = 400;
+vrAmmoCanvas.height = 204;
 const vrAmmoTex = new THREE.CanvasTexture(vrAmmoCanvas);
 vrAmmoTex.colorSpace = THREE.SRGBColorSpace;
 const vrAmmoCorner = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.185, 0.088),
+  new THREE.PlaneGeometry(0.205, 0.105),
   new THREE.MeshBasicMaterial({ map: vrAmmoTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
 );
 vrAmmoCorner.position.set(0.27, 0.24, -0.90);
@@ -1291,7 +1292,8 @@ function updateAmmoCorner(force = false) {
   const pulseOn = isEmpty && Math.floor(time * 3.2) % 2 === 0;
   const resTag = isLimitedAmmoActive() ? `+${reserveAmmo}` : `/${W.mag}`;
   const vrGrenSt = vrHeldGrenade ? (vrHeldGrenade.pinPulled ? 2 : 1) : 0;
-  const key = `${manualOn ? 1 : 0}|${inXr ? 1 : 0}|${state}|${W.id}|${ammo}${resTag}|${grenadeCount}|${vrGrenSt}|${reloading ? 1 : 0}|${progQ}|${spec}|${pulseOn ? 1 : 0}|${ammoAlertT > 0 ? 1 : 0}|${weaponState.perfectReloadBonus ? 1 : 0}`;
+  const dev = getInputDeviceKind();
+  const key = `${manualOn ? 1 : 0}|${inXr ? 1 : 0}|${dev}|${state}|${W.id}|${ammo}${resTag}|${grenadeCount}|${grenadeCharging ? 1 : 0}|${vrGrenSt}|${reloading ? 1 : 0}|${progQ}|${spec}|${pulseOn ? 1 : 0}|${ammoAlertT > 0 ? 1 : 0}|${weaponState.perfectReloadBonus ? 1 : 0}`;
 
   if ($('ammoCorner')) {
     const el = $('ammoCorner');
@@ -1311,18 +1313,32 @@ function updateAmmoCorner(force = false) {
               : weaponState.perfectReloadBonus
                 ? '⚡ RECARGA PERFECTA'
                 : `💣 ×${grenadeCount} [G]`;
+      const guideTxt = dev === 'touch'
+        ? (reloading
+          ? '⚡ Tocá [REC] en la zona dorada para recarga rápida'
+          : isEmpty
+            ? '🔄 Sin balas: tocá [REC] para recargar'
+            : '🔄 Recargar: [REC] · 💣 Granada: mantené [💣] y soltá')
+        : (grenadeCharging
+          ? '💣 Soltá [G] para lanzar la granada al arco'
+          : reloading
+            ? (!activeReloadTried ? '⚡ Pulsá [R] en la zona dorada = recarga instantánea' : '🔄 Completando recarga…')
+            : isEmpty
+              ? '🔄 Sin balas: pulsá [R] (o tocá este cuadro) para recargar'
+              : `🔄 Recarga: [R] · 💣 Granada (×${grenadeCount}): mantené [G] y soltá`);
       const barPct = Math.round(prog * 100);
       el.innerHTML = `
         <div class="ac-top"><span>${W.icon} ${W.name.slice(0, 14)}</span><span class="ac-spec">${spec}</span></div>
         <div class="ac-main"><span class="ac-count">${ammo}<small style="font-size:15px;color:var(--dim)">${resTag}</small></span><span class="ac-state">${statusTxt}</span></div>
-        <div class="ac-bar"><div class="ac-fill" style="width:${barPct}%"></div>${reloading && !activeReloadTried ? '<div class="ac-sweet"></div>' : ''}</div>`;
+        <div class="ac-bar"><div class="ac-fill" style="width:${barPct}%"></div>${reloading && !activeReloadTried ? '<div class="ac-sweet"></div>' : ''}</div>
+        <div class="ac-guide">${guideTxt}</div>`;
     }
   }
 
   vrAmmoCorner.visible = inXr && state === 'playing' && manualOn && !scopeRenderedActive;
   if (vrAmmoCorner.visible && (force || key !== lastAmmoCornerKey)) {
     const g = vrAmmoCanvas.getContext('2d');
-    const Wd = 360, Hd = 172;
+    const Wd = 400, Hd = 204;
     g.fillStyle = isEmpty && !reloading ? (pulseOn ? '#3b0b0b' : '#24080a') : '#080c14';
     g.fillRect(0, 0, Wd, Hd);
     g.strokeStyle = reloading ? '#5dd39e' : isEmpty ? '#ff5b47' : isLow ? '#ffb35c' : '#d9b36a';
@@ -1335,12 +1351,12 @@ function updateAmmoCorner(force = false) {
     g.textBaseline = 'alphabetic';
     g.fillStyle = '#d9b36a';
     g.font = `700 18px ${mono}`;
-    g.fillText(`${W.icon} ${W.name.toUpperCase().slice(0, 13)}`, 14, 30);
+    g.fillText(`${W.icon} ${W.name.toUpperCase().slice(0, 14)}`, 14, 30);
 
     g.textAlign = 'right';
     g.fillStyle = '#9ef5cb';
     g.font = `700 15px ${mono}`;
-    g.fillText(spec.slice(0, 15), Wd - 14, 30);
+    g.fillText(spec.slice(0, 16), Wd - 14, 30);
 
     g.textAlign = 'left';
     g.fillStyle = isEmpty && !reloading ? '#ff8675' : '#ece6d6';
@@ -1365,32 +1381,32 @@ function updateAmmoCorner(force = false) {
 
     // Barra inferior + zona dorada de recarga activa
     g.fillStyle = 'rgba(255,255,255,0.14)';
-    g.fillRect(14, 114, Wd - 28, 18);
+    g.fillRect(14, 112, Wd - 28, 18);
     if (reloading && !activeReloadTried) {
       g.fillStyle = 'rgba(255,222,110,0.42)';
-      g.fillRect(14 + (Wd - 28) * 0.42, 114, (Wd - 28) * 0.30, 18);
+      g.fillRect(14 + (Wd - 28) * 0.42, 112, (Wd - 28) * 0.30, 18);
     }
     g.fillStyle = reloading ? '#5dd39e' : isEmpty ? '#e2513d' : isLow ? '#ffb35c' : '#d9b36a';
-    g.fillRect(14, 114, Math.max(0, (Wd - 28) * prog), 18);
+    g.fillRect(14, 112, Math.max(0, (Wd - 28) * prog), 18);
 
     g.textAlign = 'left';
-    g.fillStyle = '#98a0ae';
-    g.font = `600 15px ${mono}`;
-    g.fillText(
-      vrGrenSt === 2
-        ? 'SOLTÁ GATILLO PARA LANZAR'
-        : vrGrenSt === 1
-          ? 'PULSÁ [GRIP] PARA SACAR SEGURO'
-          : reloading
-            ? (!activeReloadTried ? 'PULSÁ [A] EN ZONA DORADA' : 'COMPLETANDO RECARGA')
-            : isDry
-              ? 'CAMBIÁ DE ARMA EN EL ARMERO'
-              : isEmpty
-                ? 'PULSÁ [A] O ACERCÁ MANO + GRIP'
-                : `GRANADA: GATILLO + [GRIP] · 💣×${grenadeCount}`,
-      14,
-      154
-    );
+    g.fillStyle = isEmpty && !reloading ? '#ffb4a8' : '#d8d2c2';
+    g.font = `600 14.5px ${mono}`;
+    const line1 = reloading
+      ? (!activeReloadTried ? '⚡ PULSÁ [A] EN ZONA DORADA = RÁPIDA' : '🔄 COMPLETANDO RECARGA…')
+      : isDry
+        ? '📦 SIN RESERVA: CAMBIÁ EN EL ARMERO'
+        : isEmpty
+          ? '🔄 ¡RECARGÁ! [A] O MANO IZQ + [GRIP]'
+          : '🔄 REC: [A] O MANO IZQ AL ARMA + [GRIP]';
+    const line2 = vrGrenSt === 2
+      ? '🔥 SOLTÁ GATILLO PARA LANZAR GRANADA'
+      : vrGrenSt === 1
+        ? '💣 PULSÁ [GRIP] PARA SACAR EL SEGURO'
+        : `💣 GRANADA: MANO LIBRE [GAT]+[GRIP] (×${grenadeCount})`;
+    g.fillText(line1, 14, 156);
+    g.fillStyle = vrGrenSt === 2 ? '#ff9d78' : '#98a4b4';
+    g.fillText(line2, 14, 184);
     vrAmmoTex.needsUpdate = true;
   }
   lastAmmoCornerKey = key;
@@ -1573,24 +1589,25 @@ function drawVrTechHud() {
 /* ---------------- Mini Ayudas "i" Contextuales por Dispositivo ---------------- */
 function makeInfoBadgeTex() {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.clearRect(0, 0, 128, 128);
+  g.clearRect(0, 0, 256, 256);
   g.beginPath();
-  g.arc(64, 64, 54, 0, Math.PI * 2);
-  g.fillStyle = '#0b1422';
+  g.arc(128, 128, 112, 0, Math.PI * 2);
+  g.fillStyle = '#091322';
   g.fill();
-  g.lineWidth = 8;
-  g.strokeStyle = '#d9b36a';
+  g.lineWidth = 16;
+  g.strokeStyle = '#e5be72';
   g.stroke();
   g.fillStyle = '#5dd39e';
   g.beginPath();
-  g.arc(64, 36, 8, 0, Math.PI * 2);
+  g.arc(128, 70, 17, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#f5f2e8';
-  g.fillRect(57, 52, 14, 44);
+  g.fillStyle = '#f8f5ec';
+  g.fillRect(112, 102, 32, 92);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
   return t;
 }
 
@@ -1603,19 +1620,20 @@ const infoBadgeMat = new THREE.MeshBasicMaterial({
   depthWrite: true,
   fog: false
 });
-const infoBadgeInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 0.24), infoBadgeMat, HINT_BADGE_CAP);
+const infoBadgeInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.18, 0.18), infoBadgeMat, HINT_BADGE_CAP);
 infoBadgeInst.frustumCulled = false;
 infoBadgeInst.renderOrder = 10;
 infoBadgeInst.visible = false;
 scene.add(infoBadgeInst);
 
 const vrInfoCanvas = document.createElement('canvas');
-vrInfoCanvas.width = 640;
-vrInfoCanvas.height = 210;
+vrInfoCanvas.width = 768;
+vrInfoCanvas.height = 256;
 const vrInfoTex = new THREE.CanvasTexture(vrInfoCanvas);
 vrInfoTex.colorSpace = THREE.SRGBColorSpace;
+vrInfoTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
 const vrInfoCard = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.68, 0.225),
+  new THREE.PlaneGeometry(0.76, 0.253),
   new THREE.MeshBasicMaterial({ map: vrInfoTex, transparent: false, depthTest: false, depthWrite: false, fog: false })
 );
 vrInfoCard.renderOrder = 995;
@@ -1732,57 +1750,57 @@ function drawVrInfoCard(info) {
   if (key === lastVrInfoKey) return;
   lastVrInfoKey = key;
   const g = vrInfoCanvas.getContext('2d');
-  const Wd = 640, Hd = 210;
+  const Wd = 768, Hd = 256;
   const mono = '"IBM Plex Mono", ui-monospace, monospace';
   g.fillStyle = '#080d16';
   g.fillRect(0, 0, Wd, Hd);
-  g.strokeStyle = '#d9b36a';
-  g.lineWidth = 4;
+  g.strokeStyle = '#e5be72';
+  g.lineWidth = 5;
   g.strokeRect(3, 3, Wd - 6, Hd - 6);
   g.fillStyle = '#5dd39e';
-  g.fillRect(3, 3, 7, Hd - 6);
+  g.fillRect(3, 3, 9, Hd - 6);
 
   // "i" badge
   g.beginPath();
-  g.arc(46, 42, 18, 0, Math.PI * 2);
+  g.arc(54, 48, 22, 0, Math.PI * 2);
   g.fillStyle = '#122033';
   g.fill();
-  g.lineWidth = 2.5;
-  g.strokeStyle = '#d9b36a';
+  g.lineWidth = 3;
+  g.strokeStyle = '#e5be72';
   g.stroke();
   g.fillStyle = '#5dd39e';
   g.beginPath();
-  g.arc(46, 33, 3, 0, Math.PI * 2);
+  g.arc(54, 37, 3.8, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#f5f2e8';
-  g.fillRect(43.5, 39, 5, 13);
+  g.fillStyle = '#f8f5ec';
+  g.fillRect(51, 44, 6, 16);
 
   g.textBaseline = 'alphabetic';
   g.textAlign = 'left';
-  g.fillStyle = '#ece6d6';
-  g.font = `700 26px ${mono}`;
-  g.fillText(info.title.toUpperCase().slice(0, 28), 78, 50);
+  g.fillStyle = '#f4efe2';
+  g.font = `700 30px ${mono}`;
+  g.fillText(info.title.toUpperCase().slice(0, 26), 92, 58);
 
   g.textAlign = 'right';
-  g.fillStyle = '#d9b36a';
-  g.font = `700 18px ${mono}`;
-  g.fillText(info.tag, Wd - 22, 48);
+  g.fillStyle = '#e5be72';
+  g.font = `700 22px ${mono}`;
+  g.fillText(info.tag, Wd - 24, 54);
 
   g.textAlign = 'left';
   g.fillStyle = '#5dd39e';
-  g.font = `600 21px ${mono}`;
-  g.fillText(info.action.slice(0, 48), 24, 108);
+  g.font = `700 24px ${mono}`;
+  g.fillText(info.action.slice(0, 48), 28, 126);
 
-  g.fillStyle = '#aeb6c4';
-  g.font = `500 18px ${mono}`;
+  g.fillStyle = '#c2cad6';
+  g.font = `500 21px ${mono}`;
   const words = info.desc.split(' ');
   let line1 = '', line2 = '';
   for (const w of words) {
-    if ((line1 + ' ' + w).trim().length <= 54 && !line2) line1 = (line1 + ' ' + w).trim();
+    if ((line1 + ' ' + w).trim().length <= 50 && !line2) line1 = (line1 + ' ' + w).trim();
     else line2 = (line2 + ' ' + w).trim();
   }
-  g.fillText(line1, 24, 152);
-  if (line2) g.fillText(line2.slice(0, 54), 24, 180);
+  g.fillText(line1, 28, 180);
+  if (line2) g.fillText(line2.slice(0, 50), 28, 214);
   vrInfoTex.needsUpdate = true;
 }
 
@@ -1851,6 +1869,7 @@ function updateObjectHints() {
 
     h._renderPos = h._renderPos || new THREE.Vector3();
     h._renderPos.copy(_hintPos);
+    h._dist = d;
     h._instIdx = shownCount++;
   }
 
@@ -1862,7 +1881,9 @@ function updateObjectHints() {
     for (let i = 0; i < list.length && slot < shownCount; i++) {
       const h = list[i];
       if (h._instIdx !== slot || !h._renderPos) continue;
-      const sc = slot === bestIdx ? 1.32 : 0.88;
+      // Compensación sub-lineal de escala: discreta de cerca y legible a distancia
+      const distComp = THREE.MathUtils.clamp(0.56 + (h._dist || 2) * 0.18, 0.74, 2.45);
+      const sc = (slot === bestIdx ? 1.18 : 0.92) * distComp;
       _hintScale.set(sc, sc, 1);
       _hintM4.compose(h._renderPos, _hintQuat, _hintScale);
       infoBadgeInst.setMatrixAt(slot, _hintM4);
@@ -1889,9 +1910,12 @@ function updateObjectHints() {
     _hintPos.y += 0.32;
     _hintToObj.copy(_hintPos).sub(eye);
     const cardDist = _hintToObj.length();
-    if (cardDist > 4.2) _hintPos.copy(eye).addScaledVector(_hintToObj.normalize(), 4.2);
-    else if (cardDist < 1.2) _hintPos.copy(eye).addScaledVector(_hintToObj.normalize(), 1.2);
+    const effCardDist = THREE.MathUtils.clamp(cardDist, 1.2, 4.2);
+    if (cardDist > 0.001 && effCardDist !== cardDist) {
+      _hintPos.copy(eye).addScaledVector(_hintToObj.divideScalar(cardDist), effCardDist);
+    }
     vrInfoCard.position.copy(_hintPos);
+    vrInfoCard.scale.setScalar(0.72 + effCardDist * 0.28);
     vrInfoCard.lookAt(eye);
     vrInfoCard.visible = true;
   } else {

@@ -69,14 +69,14 @@
       }
     },
     "bazooka": {
-      "url": "./models/weapons/bazooka.glb",
-      "length": 1.18,
+      "url": "./models/weapons/bazooka.glb?v=3",
+      "length": 0.96,
       "forwardAxis": "-z",
       "upAxis": "y",
       "anchors": {
         "grip": [0, 0, 0],
-        "muzzle": [0, 0.025, -0.92],
-        "scopeEye": [0, 0.084, -0.24]
+        "muzzle": [0, 0.022, -0.74],
+        "scopeEye": [0, 0.084, -0.22]
       }
     },
     "m40": {

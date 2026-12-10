@@ -306,7 +306,7 @@ export function createPbrPipeline(renderer, scene) {
   async function loadManifest() {
     if (manifest) return manifest;
     try {
-      const res = await fetch('./models/manifest.json');
+      const res = await fetch('./models/manifest.json?v=3', { cache: 'no-cache' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       manifest = await res.json();
     } catch (err) {
@@ -430,7 +430,8 @@ export function createPbrPipeline(renderer, scene) {
 
     const scaledBox = new THREE.Box3().setFromObject(inner);
     const center = scaledBox.getCenter(new THREE.Vector3());
-    inner.position.set(-center.x, -center.y - 0.015, -scaledBox.max.z + 0.24);
+    const isBazooka = !!entry?.url?.includes('bazooka');
+    inner.position.set(-center.x, -center.y - (isBazooka ? 0.028 : 0.015), -scaledBox.max.z + (isBazooka ? 0.28 : 0.24));
     inner.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = false;

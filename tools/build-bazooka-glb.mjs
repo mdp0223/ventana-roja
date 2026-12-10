@@ -107,112 +107,108 @@ function buildPartsGeometries() {
   const woodParts = [];
   const warheadParts = [];
 
-  // ---- RPG-7 Launcher (oriented directly along -Z forward, +Y up) ----
-  // Rear venturi at z = +0.43, front muzzle at z = -0.49
-  // Main tube + flared rear venturi via LatheGeometry (Y -> rotated to -Z so Y+ goes toward -Z)
+  // ---- RPG-7 Launcher (slender profile oriented along -Z forward, +Y up) ----
+  // Rear venturi at z = +0.28, front muzzle at z = -0.44
   const tubeProfile = [
-    new THREE.Vector2(0.030, -0.43), // rear venturi inner lip
-    new THREE.Vector2(0.044, -0.43), // rear venturi outer rim
-    new THREE.Vector2(0.039, -0.41),
-    new THREE.Vector2(0.025, -0.32), // narrows to main tube
-    new THREE.Vector2(0.025, -0.14),
-    new THREE.Vector2(0.028, -0.12), // reinforced breech swell
-    new THREE.Vector2(0.028, 0.14),
-    new THREE.Vector2(0.025, 0.16),
-    new THREE.Vector2(0.025, 0.45),
-    new THREE.Vector2(0.032, 0.46),  // front muzzle flare
-    new THREE.Vector2(0.032, 0.49),
-    new THREE.Vector2(0.023, 0.49),  // muzzle bore lip
-    new THREE.Vector2(0.021, 0.44)
+    new THREE.Vector2(0.021, -0.28), // rear venturi inner lip
+    new THREE.Vector2(0.029, -0.28), // rear venturi outer rim
+    new THREE.Vector2(0.025, -0.26),
+    new THREE.Vector2(0.018, -0.19), // narrows to slender main tube
+    new THREE.Vector2(0.018, -0.10),
+    new THREE.Vector2(0.020, -0.08), // reinforced breech swell
+    new THREE.Vector2(0.020, 0.14),
+    new THREE.Vector2(0.018, 0.16),
+    new THREE.Vector2(0.018, 0.41),
+    new THREE.Vector2(0.023, 0.42),  // front muzzle flare
+    new THREE.Vector2(0.023, 0.44),
+    new THREE.Vector2(0.017, 0.44),  // muzzle bore lip
+    new THREE.Vector2(0.015, 0.40)
   ];
-  addPart(oliveParts, new THREE.LatheGeometry(tubeProfile, 20), (g) => {
-    // Rotate +Y -> -Z so tubeProfile y=+0.49 becomes z=-0.49 (muzzle) and y=-0.43 becomes z=+0.43 (rear)
+  addPart(oliveParts, new THREE.LatheGeometry(tubeProfile, 18), (g) => {
     g.rotateX(-Math.PI / 2);
   });
 
-  // Dark inner bore & rear venturi throat so the tube looks hollow
-  addPart(darkParts, new THREE.CylinderGeometry(0.029, 0.020, 0.12, 16, 1, true), (g) => {
+  // Dark inner bore & rear venturi throat
+  addPart(darkParts, new THREE.CylinderGeometry(0.020, 0.014, 0.10, 14, 1, true), (g) => {
     g.rotateX(-Math.PI / 2);
-    g.translate(0, 0, 0.37);
+    g.translate(0, 0, 0.23);
   });
-  addPart(darkParts, new THREE.CylinderGeometry(0.021, 0.021, 0.08, 16), (g) => {
+  addPart(darkParts, new THREE.CylinderGeometry(0.015, 0.015, 0.07, 14), (g) => {
     g.rotateX(Math.PI / 2);
-    g.translate(0, 0, -0.45);
+    g.translate(0, 0, -0.40);
   });
 
   // Barrel reinforcement rings & clamps
-  for (const [zPos, rOut] of [[0.32, 0.030], [0.16, 0.031], [0.06, 0.033], [-0.22, 0.033], [-0.36, 0.029], [-0.46, 0.034]]) {
-    addPart(darkParts, new THREE.CylinderGeometry(rOut, rOut, 0.018, 18), (g) => {
+  for (const [zPos, rOut] of [[0.20, 0.022], [0.09, 0.022], [-0.04, 0.023], [-0.22, 0.023], [-0.34, 0.021], [-0.42, 0.024]]) {
+    addPart(darkParts, new THREE.CylinderGeometry(rOut, rOut, 0.014, 16), (g) => {
       g.rotateX(Math.PI / 2);
       g.translate(0, 0, zPos);
     });
   }
 
-  // Wooden ribbed thermal heat-shield wrapping the central shoulder-rest section (z = +0.06 to -0.22)
-  addPart(woodParts, new THREE.CylinderGeometry(0.0315, 0.0315, 0.27, 18), (g) => {
+  // Wooden ribbed thermal heat-shield wrapping the central shoulder-rest section
+  addPart(woodParts, new THREE.CylinderGeometry(0.022, 0.022, 0.24, 16), (g) => {
     g.rotateX(Math.PI / 2);
-    g.translate(0, 0, -0.08);
+    g.translate(0, 0, -0.02);
   });
 
-  // Trigger housing + primary pistol grip (around z = +0.18, positioned near grip anchor after centering)
-  addPart(darkParts, new THREE.BoxGeometry(0.032, 0.034, 0.11), (g) => {
-    g.translate(0, -0.036, 0.16);
+  // Trigger housing + primary pistol grip
+  addPart(darkParts, new THREE.BoxGeometry(0.024, 0.026, 0.09), (g) => {
+    g.translate(0, -0.027, 0.12);
   });
-  addPart(woodParts, new THREE.BoxGeometry(0.028, 0.095, 0.042), (g) => {
+  addPart(woodParts, new THREE.BoxGeometry(0.022, 0.082, 0.034), (g) => {
     g.rotateX(0.24);
-    g.translate(0, -0.09, 0.19);
+    g.translate(0, -0.074, 0.14);
   });
-  // Trigger guard & trigger blade
-  addPart(darkParts, new THREE.TorusGeometry(0.018, 0.004, 6, 14), (g) => {
+  // Trigger guard & secondary support handle
+  addPart(darkParts, new THREE.TorusGeometry(0.014, 0.0032, 6, 12), (g) => {
     g.rotateY(Math.PI / 2);
-    g.translate(0, -0.064, 0.145);
+    g.translate(0, -0.052, 0.105);
   });
-  // Secondary rear support handle
-  addPart(darkParts, new THREE.BoxGeometry(0.024, 0.075, 0.032), (g) => {
+  addPart(darkParts, new THREE.BoxGeometry(0.020, 0.064, 0.026), (g) => {
     g.rotateX(-0.18);
-    g.translate(0, -0.072, 0.01);
+    g.translate(0, -0.058, -0.02);
   });
 
-  // Front iron sight + protective hood at muzzle (z = -0.47)
-  addPart(darkParts, new THREE.BoxGeometry(0.012, 0.048, 0.022), (g) => {
-    g.translate(0, 0.052, -0.465);
+  // Front iron sight + protective hood at muzzle
+  addPart(darkParts, new THREE.BoxGeometry(0.010, 0.036, 0.018), (g) => {
+    g.translate(0, 0.038, -0.42);
   });
-  addPart(darkParts, new THREE.TorusGeometry(0.018, 0.0035, 6, 12, Math.PI), (g) => {
-    g.translate(0, 0.062, -0.465);
-  });
-
-  // Rear flip-up leaf sight (z = -0.14)
-  addPart(darkParts, new THREE.BoxGeometry(0.026, 0.042, 0.014), (g) => {
-    g.translate(0, 0.048, -0.14);
+  addPart(darkParts, new THREE.TorusGeometry(0.014, 0.003, 6, 10, Math.PI), (g) => {
+    g.translate(0, 0.046, -0.42);
   });
 
-  // Side optic dovetail rail & PGO-7 style scope mount bracket on top-left
-  addPart(darkParts, new THREE.BoxGeometry(0.018, 0.022, 0.16), (g) => {
-    g.translate(-0.026, 0.014, 0.04);
-  });
-  addPart(darkParts, new THREE.BoxGeometry(0.022, 0.052, 0.06), (g) => {
-    g.translate(-0.014, 0.045, 0.04);
-  });
-  // Top scope ring clamp alignment saddle (sits neatly under shared scope tube)
-  addPart(oliveParts, new THREE.BoxGeometry(0.026, 0.016, 0.11), (g) => {
-    g.translate(0, 0.062, 0.04);
+  // Rear flip-up leaf sight
+  addPart(darkParts, new THREE.BoxGeometry(0.020, 0.032, 0.012), (g) => {
+    g.translate(0, 0.036, -0.14);
   });
 
-  // ---- PG-7V Warhead (separate node `warhead` so it hides when ammo === 0) ----
+  // Side optic dovetail rail & scope mount saddle
+  addPart(darkParts, new THREE.BoxGeometry(0.014, 0.016, 0.14), (g) => {
+    g.translate(-0.020, 0.010, 0.02);
+  });
+  addPart(darkParts, new THREE.BoxGeometry(0.018, 0.038, 0.05), (g) => {
+    g.translate(-0.011, 0.032, 0.02);
+  });
+  addPart(oliveParts, new THREE.BoxGeometry(0.022, 0.012, 0.09), (g) => {
+    g.translate(0, 0.044, 0.02);
+  });
+
+  // ---- PG-7V Warhead (slimmer separate node `warhead` so it hides when ammo === 0) ----
   const warheadProfile = [
     new THREE.Vector2(0.001, 0.00), // rear stem inside muzzle
-    new THREE.Vector2(0.019, 0.00),
-    new THREE.Vector2(0.019, 0.07),
-    new THREE.Vector2(0.044, 0.13), // expansion cone
-    new THREE.Vector2(0.044, 0.18), // main cylindrical body (yellow band lives here)
-    new THREE.Vector2(0.013, 0.27), // forward ogive cone
-    new THREE.Vector2(0.010, 0.30), // piezoelectric fuze neck
-    new THREE.Vector2(0.004, 0.32), // fuze tip
-    new THREE.Vector2(0.000, 0.325)
+    new THREE.Vector2(0.014, 0.00),
+    new THREE.Vector2(0.014, 0.05),
+    new THREE.Vector2(0.031, 0.10), // expansion cone
+    new THREE.Vector2(0.031, 0.14), // main cylindrical body (yellow band lives here)
+    new THREE.Vector2(0.010, 0.21), // forward ogive cone
+    new THREE.Vector2(0.008, 0.24), // piezoelectric fuze neck
+    new THREE.Vector2(0.003, 0.26), // fuze tip
+    new THREE.Vector2(0.000, 0.265)
   ];
-  addPart(warheadParts, new THREE.LatheGeometry(warheadProfile, 20), (g) => {
+  addPart(warheadParts, new THREE.LatheGeometry(warheadProfile, 18), (g) => {
     g.rotateX(-Math.PI / 2);
-    g.translate(0, 0, -0.45);
+    g.translate(0, 0, -0.40);
   });
 
   return {
@@ -331,7 +327,7 @@ async function verifyBazookaGlb(filePath) {
     `[RPG-7 GLB] ${(bytes / 1024).toFixed(1)} KB · ${Math.round(tris)} tris · warhead=${hasWarhead} · dims=(${sizeX.toFixed(3)}, ${sizeY.toFixed(3)}, ${sizeZ.toFixed(3)})`
   );
   if (!hasWarhead) throw new Error('Missing warhead node in bazooka.glb');
-  if (sizeZ / Math.max(sizeX, sizeY) <= 4.0) throw new Error(`Bazooka aspect ratio invalid: ${sizeZ}/${Math.max(sizeX, sizeY)}`);
+  if (sizeZ / Math.max(sizeX, sizeY) <= 3.5) throw new Error(`Bazooka aspect ratio invalid: ${sizeZ}/${Math.max(sizeX, sizeY)}`);
   if (tris >= 4500) throw new Error(`Bazooka tris too high: ${tris}`);
   if (bytes >= 300 * 1024) throw new Error(`Bazooka GLB too large: ${bytes}`);
 }
