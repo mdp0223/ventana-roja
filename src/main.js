@@ -1127,6 +1127,7 @@ function updateWeaponLaser() {
   if (state === 'playing') {
     if (W.id === 'sniper' && weaponState.sniperLaser) activeColor = 0xff2b2b;
     else if (W.id === 'psg1' && weaponState.psgLaser) activeColor = 0xff1e2d;
+    else if (W.id === 'svd' && weaponState.svdRangefinder) activeColor = 0xffb83a;
     else if (W.id === 'carbine' && weaponState.carbineMode !== 'auto') activeColor = 0x38ff7a;
     else if (W.id === 'bazooka' && weaponState.bazookaGuided) activeColor = 0xffa82a;
     else if (W.id === 'wa2000' && !weaponState.waThermal) activeColor = 0x44f2b0;
@@ -6602,10 +6603,10 @@ function startPlay() {
   vrAction = null;
   alertMesh.visible = false;
   initAudio();
-  const soundProfile = activeOp?.id || (activeMapId === 'mostar' ? 'mostar' : 'urban');
+  const soundProfile = activeOp?.soundProfile || activeOp?.id || (activeMapId === 'mostar' || activeMapId === 'mostar_alt' ? 'mostar' : 'urban');
   opAudio.setProfile(soundProfile, world.state);
   opAudio.setPlaying(true);
-  music.theme = activeOp?.id || (activeMapId === 'mostar' ? 'mostar' : 'default');
+  music.theme = OP_MUSIC_CHORDS[soundProfile] ? soundProfile : (activeOp?.id || (activeMapId === 'mostar' || activeMapId === 'mostar_alt' ? 'mostar' : 'default'));
   music.intensity = gameMode === 'ops' ? 3 : Math.min(4, sel + 1);
 
   document.body.classList.add('in-play');
