@@ -4634,7 +4634,7 @@ function updateHandTrackingVR(dt, xrHands, menuOpen) {
     handRifleAnchor.quaternion.copy(domHand.wristQuat);
     handRifleAnchor.updateMatrixWorld(true);
 
-    if (offHand && !handHeldGrenade) {
+    if (offHand && isTwoHandedWeapon(W) && !handHeldGrenade && !vrHeldGrenade && !handGrab[0] && !handGrab[1]) {
       const dist = domHand.palmPos.distanceTo(offHand.palmPos);
       if (dist >= 0.15 && dist <= 0.62) {
         applyTwoPointRifleIK(domHand.palmPos, offHand.palmPos, domHand.wristQuat, dt);
@@ -4714,6 +4714,8 @@ function updateHandTrackingVR(dt, xrHands, menuOpen) {
   }
 }
 
+const isTwoHandedWeapon = (w) => Boolean(w && !w.oneHanded);
+
 function applyTwoPointRifleIK(rearPos, frontPos, upSourceQuat, dt) {
   if (!rifle.parent) return;
   _ikDir.subVectors(frontPos, rearPos);
@@ -4771,8 +4773,8 @@ function pollGamepads(dt) {
           if (Math.abs(y) > 0.10) lookY += y;
         }
       } else {
-        if (Math.abs(x) > 0.16) moveX += x;
-        if (Math.abs(y) > 0.16) moveY += y;
+        moveX += x;
+        moveY += y;
       }
     } else if (mode === 'mr' && state === 'scan' && h === 'left' && (Math.abs(x) > 0.2 || Math.abs(y) > 0.2)) {
       calib.yaw -= x * dt * 8;
@@ -4843,27 +4845,27 @@ function pollGamepads(dt) {
   }
 
   let moveMag = 0;
-  if (mode === 'vr' && state === 'playing' && (Math.abs(moveX) > 0.01 || Math.abs(moveY) > 0.01) && !handGrab[0] && !handGrab[1]) {
-    let mag = Math.hypot(moveX, moveY);
-    if (mag > 1) {
-      moveX /= mag;
-      moveY /= mag;
-      mag = 1;
-    }
+  const rawMoveMag = Math.hypot(moveX, moveY);
+  const moveDeadzone = 0.14;
+  if (mode === 'vr' && state === 'playing' && rawMoveMag > moveDeadzone && !handGrab[0] && !handGrab[1]) {
+    const u = Math.min(1, (rawMoveMag - moveDeadzone) / (1 - moveDeadzone));
+    const mag = 0.5 * u + 0.5 * u * u;
+    const nx = moveX / rawMoveMag;
+    const ny = moveY / rawMoveMag;
     moveMag = mag;
     const headH = getLocalHeadHeight();
     const canSprint = vrSprintActive && headH >= 1.15 && !breathExhausted && !scopeRenderedActive;
     if (vrSprintActive && (mag < 0.18 || breathExhausted)) vrSprintActive = false;
-    const baseSpd = (headH < 0.62 ? 1.85 : headH < 1.15 ? 2.55 : 3.25) * (W.moveMul || 1.0);
+    const baseSpd = (headH < 0.62 ? 1.85 : headH < 1.15 ? 2.55 : 3.25) * (W.moveMul || 1.0) * (xrPrefs?.moveSpeed || 1.0);
     const spdPerSec = baseSpd * (canSprint ? 1.62 : 1.0);
     playerMoveSpeed = spdPerSec * mag;
-    const spd = spdPerSec * dt;
+    const spd = spdPerSec * mag * dt;
     const fwd = camera.getWorldDirection(new THREE.Vector3());
     fwd.y = 0;
     if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1);
     else fwd.normalize();
     const rgt = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    movePlayerXZ((rgt.x * moveX - fwd.x * moveY) * spd, (rgt.z * moveX - fwd.z * moveY) * spd);
+    movePlayerXZ((rgt.x * nx - fwd.x * ny) * spd, (rgt.z * nx - fwd.z * ny) * spd);
   } else if (mode === 'vr') {
     vrSprintActive = false;
     playerMoveSpeed = 0;
@@ -4873,7 +4875,7 @@ function pollGamepads(dt) {
   xrKit?.vignette?.update?.(dt, locoMotion01);
 
   const otherCtrl = ctrls.find((c) => c !== rifle.parent && c.userData.src);
-  if (rifle.parent && rifle.parent !== handRifleAnchor && otherCtrl) {
+  if (rifle.parent && rifle.parent !== handRifleAnchor && otherCtrl && isTwoHandedWeapon(W) && !vrHeldGrenade && !handHeldGrenade && !handGrab[0] && !handGrab[1]) {
     rifle.parent.getWorldPosition(_ikRear);
     otherCtrl.getWorldPosition(_ikFront);
     const braceDist = _ikRear.distanceTo(_ikFront);
