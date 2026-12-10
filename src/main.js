@@ -9225,6 +9225,17 @@ async function initSharedMapSupport() {
   }
 
   try {
+    const permMod = await import(/* @vite-ignore */ '/shared/xr-permissions.js');
+    permMod.mountPermissionsButton({
+      gameId: 'ventana-roja',
+      gameTitle: 'Ventana Roja',
+      anchorSelector: '#menu a.back-hub'
+    });
+  } catch (err) {
+    console.warn('[xr-permissions] Sin panel de permisos:', err?.message || err);
+  }
+
+  try {
     const kitMod = await import(/* @vite-ignore */ '/shared/xr-kit.js');
     xrKit = kitMod.createSharedXRExperience(THREE, {
       renderer,
