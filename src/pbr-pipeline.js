@@ -316,6 +316,97 @@ export function createPbrPipeline(renderer, scene) {
     return manifest;
   }
 
+  let sandbagBurlapCache = null;
+  function getSandbagBurlapTextures() {
+    if (sandbagBurlapCache) return sandbagBurlapCache;
+    const W = 512, H = 512;
+    const colCanv = document.createElement('canvas');
+    colCanv.width = W; colCanv.height = H;
+    const gc = colCanv.getContext('2d');
+    const bmpCanv = document.createElement('canvas');
+    bmpCanv.width = W; bmpCanv.height = H;
+    const gb = bmpCanv.getContext('2d');
+
+    gc.fillStyle = '#9c8d6a';
+    gc.fillRect(0, 0, W, H);
+    gb.fillStyle = '#808080';
+    gb.fillRect(0, 0, W, H);
+
+    // Woven jute burlap cross-hatch threads (color + micro-relief bump)
+    for (let y = 0; y < H; y += 4) {
+      const darkRow = (y / 4) % 2 === 0;
+      gc.fillStyle = darkRow ? 'rgba(109, 96, 69, 0.34)' : 'rgba(185, 170, 132, 0.24)';
+      gc.fillRect(0, y, W, 2);
+      gb.fillStyle = darkRow ? '#6a6a6a' : '#a8a8a8';
+      gb.fillRect(0, y, W, 2);
+    }
+    for (let x = 0; x < W; x += 4) {
+      const darkCol = (x / 4) % 2 === 0;
+      gc.fillStyle = darkCol ? 'rgba(98, 86, 60, 0.26)' : 'rgba(192, 178, 142, 0.18)';
+      gc.fillRect(x, 0, 2, H);
+      gb.fillStyle = darkCol ? 'rgba(60, 60, 60, 0.45)' : 'rgba(220, 220, 220, 0.40)';
+      gb.fillRect(x, 0, 2, H);
+    }
+
+    // Horizontal stitched sack seams & subtle fold shadows
+    for (let s = 1; s <= 3; s++) {
+      const sy = Math.round((s * H) / 4);
+      const gr = gc.createLinearGradient(0, sy - 14, 0, sy + 14);
+      gr.addColorStop(0, 'rgba(60, 50, 34, 0)');
+      gr.addColorStop(0.5, 'rgba(48, 40, 28, 0.52)');
+      gr.addColorStop(1, 'rgba(60, 50, 34, 0)');
+      gc.fillStyle = gr;
+      gc.fillRect(0, sy - 14, W, 28);
+
+      const grB = gb.createLinearGradient(0, sy - 12, 0, sy + 12);
+      grB.addColorStop(0, 'rgba(128,128,128,0)');
+      grB.addColorStop(0.5, 'rgba(24,24,24,0.88)');
+      grB.addColorStop(1, 'rgba(128,128,128,0)');
+      gb.fillStyle = grB;
+      gb.fillRect(0, sy - 12, W, 24);
+
+      gc.strokeStyle = 'rgba(72, 62, 44, 0.65)';
+      gc.lineWidth = 2;
+      gc.setLineDash([7, 5]);
+      gc.beginPath();
+      gc.moveTo(0, sy - 5);
+      gc.lineTo(W, sy - 5);
+      gc.stroke();
+      gc.setLineDash([]);
+    }
+
+    // Subtle dusty soil mottling
+    let seed = 4131;
+    const rng = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 65; i++) {
+      const mx = rng() * W, my = rng() * H, mr = 14 + rng() * 34;
+      const gDirt = gc.createRadialGradient(mx, my, 2, mx, my, mr);
+      gDirt.addColorStop(0, rng() < 0.5 ? 'rgba(68, 58, 42, 0.22)' : 'rgba(205, 192, 158, 0.16)');
+      gDirt.addColorStop(1, 'rgba(0,0,0,0)');
+      gc.fillStyle = gDirt;
+      gc.beginPath();
+      gc.arc(mx, my, mr, 0, Math.PI * 2);
+      gc.fill();
+    }
+
+    const colTex = new THREE.CanvasTexture(colCanv);
+    colTex.wrapS = colTex.wrapT = THREE.RepeatWrapping;
+    colTex.repeat.set(2.5, 2.5);
+    colTex.anisotropy = maxAniso;
+    colTex.colorSpace = THREE.SRGBColorSpace;
+    colTex.needsUpdate = true;
+
+    const bmpTex = new THREE.CanvasTexture(bmpCanv);
+    bmpTex.wrapS = bmpTex.wrapT = THREE.RepeatWrapping;
+    bmpTex.repeat.set(2.5, 2.5);
+    bmpTex.anisotropy = maxAniso;
+    bmpTex.colorSpace = THREE.NoColorSpace;
+    bmpTex.needsUpdate = true;
+
+    sandbagBurlapCache = { color: colTex, bump: bmpTex };
+    return sandbagBurlapCache;
+  }
+
   function prepareLoadedScene(root, url = '') {
     if (!root) return;
     const isSandbag = /sandbag\.glb/i.test(url);
@@ -326,10 +417,14 @@ export function createPbrPipeline(renderer, scene) {
       for (const m of mats) {
         if (!m || !m.isMeshStandardMaterial) continue;
         if (isSandbag) {
-          m.map = null;
-          m.color.setHex(0x8d8265);
-          m.roughness = 0.96;
+          const burlap = getSandbagBurlapTextures();
+          m.map = burlap.color;
+          m.bumpMap = burlap.bump;
+          m.bumpScale = 0.095;
+          m.color.setHex(0xd2c4a0);
+          m.roughness = 0.94;
           m.metalness = 0.02;
+          m.envMapIntensity = 0.72;
         }
         if (m.roughnessMap && !m.aoMap) {
           m.aoMap = m.roughnessMap;

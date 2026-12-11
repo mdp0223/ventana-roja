@@ -793,62 +793,92 @@ export function paintIllustratedSky(canvas, p, mapId = 'mirador') {
   const isNight = theme === 'noir' || !!p.stars;
   const isDusk = p.skyTone === 'dusk' || p.bot === '#eb8852';
 
-  // Comic cloud layers above horizon (y = 0.14*H .. 0.44*H)
+  // Soft atmospheric cloud & stratus layers above horizon (y = 0.14*H .. 0.44*H)
+  const scaleRgba = (rgba, mul) => rgba.replace(/([\d.]+)\)$/, (_, a) => `${Math.max(0, Math.min(1, parseFloat(a) * mul)).toFixed(3)})`);
+  const drawSoftPuff = (px, py, rx, ry, baseRgba) => {
+    g.save();
+    g.translate(px, py);
+    g.scale(rx, ry);
+    const cg = g.createRadialGradient(0, 0, 0.05, 0, 0, 1);
+    cg.addColorStop(0, baseRgba);
+    cg.addColorStop(0.55, scaleRgba(baseRgba, 0.45));
+    cg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = cg;
+    g.beginPath();
+    g.arc(0, 0, 1, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  };
+
+  const litCol = isNight
+    ? 'rgba(56, 76, 112, 0.26)'
+    : isDusk
+      ? 'rgba(255, 198, 138, 0.56)'
+      : theme === 'stalingrad'
+        ? 'rgba(196, 204, 212, 0.46)'
+        : theme === 'desert'
+          ? 'rgba(248, 224, 182, 0.34)'
+          : 'rgba(255, 252, 245, 0.64)';
+  const shadeCol = isNight
+    ? 'rgba(14, 22, 38, 0.36)'
+    : isDusk
+      ? 'rgba(116, 68, 92, 0.42)'
+      : theme === 'stalingrad'
+        ? 'rgba(98, 106, 118, 0.40)'
+        : theme === 'desert'
+          ? 'rgba(188, 146, 98, 0.28)'
+          : 'rgba(146, 174, 202, 0.44)';
+
+  // Wispy horizontal stratus bands first
+  for (let i = 0; i < 12; i++) {
+    const sx = rng() * W;
+    const sy = H * (0.15 + rng() * 0.29);
+    const sw = 120 + rng() * 190;
+    const sh = 12 + rng() * 20;
+    const col = i % 2 === 0 ? litCol : shadeCol;
+    drawSoftPuff(sx, sy, sw, sh, scaleRgba(col, 0.65));
+    if (sx < sw) drawSoftPuff(sx + W, sy, sw, sh, scaleRgba(col, 0.65));
+    if (sx > W - sw) drawSoftPuff(sx - W, sy, sw, sh, scaleRgba(col, 0.65));
+  }
+
   const cloudCount = theme === 'desert' ? 9 : theme === 'noir' ? 16 : 20;
   for (let i = 0; i < cloudCount; i++) {
     const cx = rng() * W;
     const cy = H * (0.16 + rng() * 0.25);
-    const cw = 70 + rng() * 145;
+    const cw = 76 + rng() * 150;
     const ch = 18 + rng() * 26;
 
-    const litCol = isNight
-      ? 'rgba(56, 76, 112, 0.34)'
-      : isDusk
-        ? 'rgba(255, 198, 138, 0.68)'
-        : theme === 'stalingrad'
-          ? 'rgba(182, 190, 198, 0.56)'
-          : theme === 'desert'
-            ? 'rgba(248, 224, 182, 0.42)'
-            : 'rgba(255, 252, 245, 0.80)';
-    const shadeCol = isNight
-      ? 'rgba(14, 22, 38, 0.48)'
-      : isDusk
-        ? 'rgba(116, 68, 92, 0.52)'
-        : theme === 'stalingrad'
-          ? 'rgba(92, 100, 110, 0.52)'
-          : theme === 'desert'
-            ? 'rgba(188, 146, 98, 0.35)'
-            : 'rgba(146, 174, 202, 0.55)';
-
-    const puffs = 4 + Math.floor(rng() * 4);
+    const puffs = 5 + Math.floor(rng() * 4);
     const puffList = [];
     for (let k = 0; k < puffs; k++) {
       puffList.push({
-        dx: (k - puffs * 0.5) * (cw / puffs) * 0.72,
+        dx: (k - puffs * 0.5) * (cw / puffs) * 0.72 + (rng() - 0.5) * 14,
         dyShade: 5 + Math.abs(k - puffs * 0.5) * 2.5,
         dyLit: -Math.sin((k / Math.max(1, puffs - 1)) * Math.PI) * ch * 0.45,
-        prS: ch * (0.65 + rng() * 0.45),
-        prL: ch * (0.62 + rng() * 0.45)
+        prS: ch * (0.78 + rng() * 0.48),
+        prL: ch * (0.72 + rng() * 0.46)
       });
     }
     const drawCloudAt = (baseX) => {
-      g.fillStyle = shadeCol;
       for (const pf of puffList) {
-        g.beginPath();
-        g.ellipse(baseX + pf.dx, cy + pf.dyShade, pf.prS * 1.45, pf.prS * 0.72, 0, 0, Math.PI * 2);
-        g.fill();
+        drawSoftPuff(baseX + pf.dx, cy + pf.dyShade, pf.prS * 1.65, pf.prS * 0.72, shadeCol);
       }
-      g.fillStyle = litCol;
       for (const pf of puffList) {
-        g.beginPath();
-        g.ellipse(baseX + pf.dx, cy + pf.dyLit, pf.prL * 1.38, pf.prL * 0.7, 0, 0, Math.PI * 2);
-        g.fill();
+        drawSoftPuff(baseX + pf.dx, cy + pf.dyLit, pf.prL * 1.55, pf.prL * 0.68, litCol);
       }
     };
     drawCloudAt(cx);
     if (cx < cw) drawCloudAt(cx + W);
     if (cx > W - cw) drawCloudAt(cx - W);
   }
+
+  // Gentle horizon atmospheric haze so lower cloud edges blend seamlessly into distant silhouette
+  const hazeGr = g.createLinearGradient(0, H * 0.36, 0, H * 0.53);
+  hazeGr.addColorStop(0, 'rgba(0,0,0,0)');
+  hazeGr.addColorStop(0.75, scaleRgba(p.fog.startsWith('#') ? `rgba(${parseInt(p.fog.slice(1, 3), 16)},${parseInt(p.fog.slice(3, 5), 16)},${parseInt(p.fog.slice(5, 7), 16)},0.55)` : 'rgba(180,185,192,0.55)', 1));
+  hazeGr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = hazeGr;
+  g.fillRect(0, H * 0.36, W, H * 0.17);
 
   // Distant atmospheric horizon band (y ~ 0.45*H .. 0.52*H) — strictly periodic so u=0..1 has 0 seam
   const horY = H * 0.495;

@@ -987,7 +987,7 @@ scene.add(weaponLaserDot);
   rifle.add(tube, ring);
 }
 
-const scopeRT = new THREE.WebGLRenderTarget(512, 512, { samples: 0 });
+const scopeRT = new THREE.WebGLRenderTarget(384, 384, { samples: 0 });
 scopeRT.texture.colorSpace = THREE.SRGBColorSpace;
 const scopeCam = new THREE.PerspectiveCamera(5, 1, 0.06, 1600);
 scopeCam.position.set(0, 0.082, -0.26);
@@ -1053,8 +1053,8 @@ const rifleHudMesh = new THREE.Mesh(
   new THREE.PlaneGeometry(0.078, 0.044),
   new THREE.MeshBasicMaterial({ map: rifleHudTex, transparent: false, fog: false })
 );
-rifleHudMesh.position.set(-0.056, 0.072, 0.015);
-rifleHudMesh.rotation.y = 0.34;
+rifleHudMesh.position.set(-0.072, 0.088, 0.035);
+rifleHudMesh.rotation.set(-0.08, 0.24, 0);
 rifleHudMesh.visible = false;
 rifle.add(rifleHudMesh);
 let lastRifleHudKey = '';
@@ -2128,7 +2128,7 @@ function renderScope(eyeVec) {
     return false;
   }
   const distToEye = scopeCam.getWorldPosition(V2).distanceTo(eyeVec);
-  const aimingNow = distToEye < 0.44 || breathHeld || vrTwoHandBrace;
+  const aimingNow = distToEye < 0.27 || (breathHeld && distToEye < 0.36) || (vrTwoHandBrace && distToEye < 0.32);
   if (!aimingNow) {
     scopeRenderedActive = false;
     lensMat.uniforms.activeAim.value = 0;
@@ -4855,6 +4855,7 @@ let snapTurnLatch = false;
 const _ikRear = new THREE.Vector3();
 const _ikFront = new THREE.Vector3();
 const _ikDir = new THREE.Vector3();
+const _ikFwd = new THREE.Vector3();
 const _ikUp = new THREE.Vector3();
 const _ikMat = new THREE.Matrix4();
 const _ikTargetQ = new THREE.Quaternion();
@@ -5077,11 +5078,18 @@ function updateHandTrackingVR(dt, xrHands, menuOpen) {
 const isTwoHandedWeapon = (w) => Boolean(w && !w.oneHanded);
 
 function applyTwoPointRifleIK(rearPos, frontPos, upSourceQuat, dt) {
-  if (!rifle.parent) return;
+  if (!rifle.parent) return false;
   _ikDir.subVectors(frontPos, rearPos);
   const dist = _ikDir.length();
-  if (dist < 0.08) return;
+  if (dist < 0.08) return false;
   _ikDir.divideScalar(dist);
+  _ikFwd.set(0, 0, -1).applyQuaternion(upSourceQuat).normalize();
+  const fwdDot = _ikFwd.dot(_ikDir);
+  if (fwdDot < (vrTwoHandBrace ? 0.28 : 0.42)) {
+    vrTwoHandBrace = false;
+    rifle.quaternion.identity();
+    return false;
+  }
   _ikUp.set(0, 1, 0).applyQuaternion(upSourceQuat).normalize();
   // lookAt places -Z from eye toward target
   _ikMat.lookAt(rearPos, frontPos, _ikUp);
@@ -5096,6 +5104,7 @@ function applyTwoPointRifleIK(rearPos, frontPos, upSourceQuat, dt) {
   }
   rifle.parent.getWorldQuaternion(_ikParentInvQ).invert();
   rifle.quaternion.copy(_ikParentInvQ).multiply(vrSmoothQ);
+  return true;
 }
 
 function pollGamepads(dt) {
@@ -9395,8 +9404,8 @@ renderer.setAnimationLoop((now, xrFrame) => {
     const spPos = rifle.visible ? scopeCam.getWorldPosition(V2) : eye;
     const mirrorViewer = rifle.visible && spPos.distanceTo(eye) < 0.42 ? spPos : eye;
     const activeCam = renderer.xr.getCamera() || camera;
-    world.renderMirrors(mirrorViewer, mode, activeCam);
     renderScope(eye);
+    if (!scopeRenderedActive) world.renderMirrors(mirrorViewer, mode, activeCam);
     renderer.shadowMap.autoUpdate = prevAutoShadow;
     setHudOverlaysHidden(false);
   } else {
