@@ -9565,6 +9565,25 @@ async function initSharedMapSupport() {
       floorY: 0,
       enableLocomotion: false,
       mapLoader: sharedMapApi,
+      onboardingSteps: [
+        {
+          id: 'fire',
+          title: 'Dispará con la mira',
+          body: 'Apuntá desde la ventana y apretá gatillo o pellizco para disparar.',
+          check: (c) => c.anyTriggerPressed || c.anyPinch
+        },
+        {
+          id: 'cover',
+          title: 'Cobertura física',
+          body: 'Agachate o cubrite detrás de los pilares para bloquear disparos enemigos.',
+          check: (c) => c.headMovedDown
+        },
+        {
+          id: 'tactics',
+          title: 'Espejos tácticos y Menú',
+          body: 'Espiá con los espejos tácticos · Botón Y izq. o palma izq. abre Menú y Armas.'
+        }
+      ],
       extraMenuActions: [
         { id: 'weapon', label: '🔫 Cambiar Arma', closeAfter: false, onClick: () => invokeVrButton('weapon') },
         { id: 'map', label: '🏙️ Cambiar Mapa / Op', closeAfter: false, onClick: () => invokeVrButton('map') },
