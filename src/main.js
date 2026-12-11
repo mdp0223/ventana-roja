@@ -1064,27 +1064,29 @@ function drawRifleHud() {
   const distB = currentRangeM > 0 ? `${Math.min(999, currentRangeM)}m` : '---';
   const zoomStr = `${scopeZoomFactor.toFixed(1)}x`;
   const windStr = Math.abs(currentWindMps) < 0.2 ? '0.0' : `${currentWindMps > 0 ? '+' : ''}${currentWindMps.toFixed(1)}`;
+  const estT = currentRangeM >= 25 ? currentRangeM / Math.max(180, getWeaponMuzzleVel(W)) : 0;
+  const dropCm = estT > 0 ? Math.round(0.5 * 9.81 * estT * estT * 100) : 0;
   const o2 = Math.round((breathStamina / 3.5) * 10);
   const specBadge = getWeaponSpecBadge(W);
-  const coverTag = coverRested ? '🧱' : '';
-  const key = `${distB}|${zoomStr}|${windStr}|${ammo}|${reloading ? 1 : 0}|${o2}|${streak}|${W.id}|${specBadge}|${coverTag}`;
+  const coverTag = coverRested ? '🧱APOYADO' : '';
+  const key = `${distB}|${zoomStr}|${windStr}|${dropCm}|${ammo}|${reloading ? 1 : 0}|${o2}|${streak}|${W.id}|${specBadge}|${coverTag}`;
   if (key === lastRifleHudKey) return;
   lastRifleHudKey = key;
 
   const g = rifleHudCanvas.getContext('2d');
   g.fillStyle = '#060c10';
   g.fillRect(0, 0, 256, 144);
-  g.strokeStyle = 'rgba(93, 211, 158, 0.85)';
+  g.strokeStyle = coverRested ? 'rgba(217, 179, 106, 0.95)' : 'rgba(93, 211, 158, 0.85)';
   g.lineWidth = 4;
   g.strokeRect(2, 2, 252, 140);
 
   const mono = '"IBM Plex Mono", ui-monospace, monospace';
-  g.font = `700 22px ${mono}`;
-  g.fillStyle = '#5dd39e';
-  g.fillText(`DIST ${distB}${coverTag ? ' ' + coverTag : ''}`, 14, 30);
+  g.font = `700 20px ${mono}`;
+  g.fillStyle = coverRested ? '#ffd77a' : '#5dd39e';
+  g.fillText(`${distB}${coverTag ? ' ' + coverTag : ''}`, 14, 30);
   g.fillStyle = '#d9b36a';
-  g.font = `700 18px ${mono}`;
-  g.fillText(`ZOOM ${zoomStr} · V ${windStr}`, 14, 56);
+  g.font = `700 17px ${mono}`;
+  g.fillText(dropCm > 0 ? `Z ${zoomStr} V${windStr} ↓${dropCm}cm` : `ZOOM ${zoomStr} · V ${windStr}`, 14, 56);
   g.fillStyle = '#9cc4ff';
   g.font = `700 16px ${mono}`;
   g.fillText(specBadge.slice(0, 18), 14, 84);
@@ -1986,6 +1988,7 @@ let suppressionT = 0;
 let coverRested = false;
 let lastCoverToastT = -10;
 const _coverProbe = new THREE.Vector3();
+const _coverProbe2 = new THREE.Vector3();
 
 function redrawThreatArc(isHit) {
   threatDrawnIsHit = isHit;
@@ -2014,47 +2017,64 @@ function triggerDirectionalThreat(srcPos, isHit = false) {
 
 function updateCoverRestState() {
   if (state !== 'playing' || W.rocket || (!renderer.xr.isPresenting && !scoped)) {
-    coverRested = false;
+    if (coverRested) {
+      coverRested = false;
+      drawRifleHud();
+    }
     return false;
   }
   const boxes = world.state.solidBoxes || [];
   let rested = false;
+  const probes = [_coverProbe];
+  let padXZ = 0.22;
+  let padY = 0.24;
   if (renderer.xr.isPresenting && rifle.visible) {
     _coverProbe.set(0, 0, -0.35);
     rifle.localToWorld(_coverProbe);
+    _coverProbe2.set(0, -0.02, -0.58);
+    rifle.localToWorld(_coverProbe2);
+    probes.push(_coverProbe2);
+    padXZ = 0.36;
+    padY = 0.34;
   } else {
     eyePos(_coverProbe).addScaledVector(camera.getWorldDirection(V2), 0.45);
     _coverProbe.y -= 0.16;
   }
+  const probeHitsBox = (b) => {
+    if (!b) return false;
+    for (const p of probes) {
+      if (p.x >= b.minX - padXZ && p.x <= b.maxX + padXZ
+        && p.z >= b.minZ - padXZ && p.z <= b.maxZ + padXZ
+        && Math.abs(p.y - b.maxY) <= padY) {
+        return true;
+      }
+    }
+    return false;
+  };
   for (const b of boxes) {
-    if (!b) continue;
-    if (_coverProbe.x >= b.minX - 0.18 && _coverProbe.x <= b.maxX + 0.18
-      && _coverProbe.z >= b.minZ - 0.18 && _coverProbe.z <= b.maxZ + 0.18
-      && Math.abs(_coverProbe.y - b.maxY) <= 0.22) {
+    if (probeHitsBox(b)) {
       rested = true;
       break;
     }
   }
   if (!rested) {
     for (const dc of world.state.destructibleCovers || []) {
-      const b = dc?.solidBox;
-      if (!dc || dc.destroyed || !b) continue;
-      if (_coverProbe.x >= b.minX - 0.18 && _coverProbe.x <= b.maxX + 0.18
-        && _coverProbe.z >= b.minZ - 0.18 && _coverProbe.z <= b.maxZ + 0.18
-        && Math.abs(_coverProbe.y - b.maxY) <= 0.22) {
+      if (dc && !dc.destroyed && probeHitsBox(dc.solidBox)) {
         rested = true;
         break;
       }
     }
   }
+  const changed = rested !== coverRested;
   if (rested && !coverRested) {
-    if (renderer.xr.isPresenting) haptic(0.25, 20);
+    if (renderer.xr.isPresenting) haptic(0.28, 22);
     if (time - lastCoverToastT > 8) {
       lastCoverToastT = time;
       toast('🧱 Arma apoyada en cobertura (−45% retroceso)');
     }
   }
   coverRested = rested;
+  if (changed) drawRifleHud();
   return rested;
 }
 
@@ -2845,13 +2865,12 @@ const rockets = [];
 const playerBullets = [];
 
 function getWeaponMuzzleVel(w = W) {
-  if (!w) return 760;
-  if (w.id === 'sniper' || w.id === 'mosin' || w.id === 'm40' || w.id === 'kar98k' || w.id === 'm28') return 860;
-  if (w.id === 'svd' || w.id === 'psg1' || w.id === 'm76') return 780;
-  if (w.id === 'wa2000') return 560;
-  if (w.id === 'carbine') return 700;
-  if (w.id === 'lmg') return 730;
-  return 740;
+  if (!w) return 330;
+  if (w.id === 'sniper' || w.id === 'mosin' || w.id === 'm40' || w.id === 'kar98k' || w.id === 'm28') return 390;
+  if (w.id === 'svd' || w.id === 'psg1' || w.id === 'm76') return 345;
+  if (w.id === 'wa2000') return 245;
+  if (w.id === 'carbine' || w.id === 'lmg') return 310;
+  return 330;
 }
 
 function classifyHitSurface(obj) {
@@ -3243,7 +3262,7 @@ const _fxS = new THREE.Vector3(1, 1, 1);
 
 const SHELL_CAP = 24;
 const shells = [];
-const shellGeo = new THREE.CylinderGeometry(0.007, 0.008, 0.045, 6);
+const shellGeo = new THREE.CylinderGeometry(0.0095, 0.011, 0.056, 6);
 const shellMat = new THREE.MeshStandardMaterial({ color: 0xe3bd64, roughness: 0.28, metalness: 0.88 });
 const shellInst = new THREE.InstancedMesh(shellGeo, shellMat, SHELL_CAP);
 shellInst.frustumCulled = false;
@@ -3865,7 +3884,7 @@ function updateFx(dt) {
 
     for (let s = 0; s < subSteps && alive; s++) {
       b.vel.y -= 9.81 * subDt;
-      b.vel.x += currentWindMps * 0.45 * b.windMul * subDt;
+      b.vel.x += currentWindMps * 1.45 * b.windMul * subDt;
       const spdNow = b.vel.length();
       if (spdNow < 40) { alive = false; break; }
       const stepDist = spdNow * subDt;
@@ -3919,7 +3938,16 @@ function updateFx(dt) {
         const dc = h.object.userData?.destructibleCover;
         if (dc && !dc.destroyed) {
           const res = world.damageCover(dc, b.isLmg ? 10 : 18);
-          spawnDebris(h.point, res.stageChanged ? 10 : 4);
+          if (res.coverMat === 'metal') spawnSparks(h.point, 12);
+          else spawnDebris(h.point, res.stageChanged ? 10 : 4);
+          if (res.stageChanged) {
+            if (res.canCollapse) {
+              if (res.stage >= 2 || res.destroyed) sfx.wallCrumble(h.point);
+              if (res.destroyed) toast('💥 ¡Cobertura destrozada!');
+            } else if (res.stage === 1) {
+              toast(res.coverMat === 'metal' ? '⚡ Rebote en chapa metálica' : '🧱 Impacto en muro sólido (estructura intacta)');
+            }
+          }
           if (res.destroyed) rebuildRay();
         }
 
@@ -3989,8 +4017,8 @@ function updateFx(dt) {
       if (b.traveled > 1100) { alive = false; break; }
     }
 
-    if (visStart.distanceToSquared(b.pos) > 0.04 && (b.traveled > 3 || b.age < 0.08)) {
-      addStreak(visStart, b.pos, b.traceCol, b.isMosinAp ? 0.095 : 0.06);
+    if (visStart.distanceToSquared(b.pos) > 0.04 && (b.traveled > 1.2 || b.age < 0.09)) {
+      addStreak(visStart, b.pos, b.traceCol, b.isMosinAp ? 0.12 : 0.085);
     }
     if (!alive) playerBullets.splice(i, 1);
   }
@@ -4277,21 +4305,27 @@ function updateFx(dt) {
             const res = world.damageCover(dc, dmg);
             spawnDebris(imp, res.stageChanged ? 16 : 6);
             if (res.coverMat === 'metal') {
-              spawnSparks(imp, 12);
-              xrKit?.audio?.playImpact?.('metal', imp, 0.85);
+              spawnSparks(imp, 14);
+              xrKit?.audio?.playImpact?.('metal', imp, 0.92);
+            } else {
+              xrKit?.audio?.playImpact?.(res.coverMat === 'wood' ? 'wood' : 'concrete', imp, 0.88);
             }
             if (res.stageChanged) {
-              sfx.wallCrumble(imp);
               if (!res.canCollapse) {
-                if (distToPlayer < 4.2) toast('🧱 Pared descascarada por impacto (estructura firme)');
-              } else if (res.stage === 1) {
-                toast('🪵 ¡Tu cobertura se está astillando! Cambiá de lugar', 'bad');
-              } else if (res.stage === 2) {
-                toast('⚠️ ¡Cobertura débil por ceder!', 'bad');
-              } else if (res.destroyed) {
-                puffAt(imp, 2.2, 0x7d766e, 1.2, 2.6);
-                rebuildRay();
-                toast('💥 ¡Cobertura destrozada! Quedaste expuesto', 'bad');
+                if (distToPlayer < 4.5 && res.stage === 1) {
+                  toast(res.coverMat === 'metal' ? '⚡ Rebote en chapa metálica' : '🧱 Impacto en muro sólido (estructura intacta)');
+                }
+              } else {
+                if (res.stage >= 2 || res.destroyed) sfx.wallCrumble(imp);
+                if (res.stage === 1) {
+                  toast('🪵 ¡Tu cobertura se está astillando! Cambiá de lugar', 'bad');
+                } else if (res.stage === 2) {
+                  toast('⚠️ ¡Cobertura débil por ceder!', 'bad');
+                } else if (res.destroyed) {
+                  puffAt(imp, 2.2, 0x7d766e, 1.2, 2.6);
+                  rebuildRay();
+                  toast('💥 ¡Cobertura destrozada! Quedaste expuesto', 'bad');
+                }
               }
             }
           } else if (distToPlayer < 4.2) {
@@ -6181,8 +6215,14 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
     return;
   }
 
-  const rgt = new THREE.Vector3().crossVectors(shotDir, new THREE.Vector3(0, 1, 0)).normalize();
-  const shellOrigin = (muzzlePos ? origin.clone().addScaledVector(shotDir, 0.35) : origin.clone().addScaledVector(shotDir, 0.45).add(new THREE.Vector3(0, -0.1, 0))).addScaledVector(rgt, 0.12);
+  let rgt, shellOrigin;
+  if (renderer.xr.isPresenting && rifle.visible) {
+    shellOrigin = rifle.localToWorld(new THREE.Vector3(0.038, 0.024, -0.06));
+    rgt = new THREE.Vector3(1, 0, 0).applyQuaternion(rifle.getWorldQuaternion(Q1)).normalize();
+  } else {
+    rgt = new THREE.Vector3().crossVectors(shotDir, new THREE.Vector3(0, 1, 0)).normalize();
+    shellOrigin = (muzzlePos ? origin.clone().addScaledVector(shotDir, 0.35) : origin.clone().addScaledVector(shotDir, 0.45).add(new THREE.Vector3(0, -0.1, 0))).addScaledVector(rgt, 0.12);
+  }
   ejectShell(shellOrigin, rgt);
 
   const traceStart = muzzlePos || origin.clone().addScaledVector(shotDir, 0.6).add(new THREE.Vector3(0.08, -0.1, 0));
@@ -6209,7 +6249,7 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
     hitSet: new Set(),
     traveled: 0
   });
-  addStreak(traceStart, origin.clone().addScaledVector(shotDir, 18), traceCol, isMosinAp ? 0.08 : 0.05);
+  addStreak(traceStart, origin.clone().addScaledVector(shotDir, 4.5), traceCol, 0.04);
 
   if (isLimitedAmmoActive()) weaponInventory.set(W.id, { mag: ammo, reserve: reserveAmmo });
   if (ammo <= 0) {
@@ -9329,13 +9369,17 @@ renderer.setAnimationLoop((now, xrFrame) => {
     const recDecay = Math.exp(-rawDt * 7.5);
     vrRecoilPitch *= recDecay;
     vrRecoilYaw *= recDecay;
+    const vrHolding = (breathHeld && !breathExhausted) || (W.id === 'm28' && weaponState.m28Focus) || (W.id === 'm40' && weaponState.m40Focus);
+    const vrSwayAmp = state === 'playing' ? (W.swayBase ?? 0.0016) * 2.2 * (vrHolding ? 0.14 : 1.0) * (vrTwoHandBrace ? 0.55 : 1.0) * (coverRested ? 0.52 : 1.0) : 0;
+    const swayP = Math.sin(time * 1.35) * vrSwayAmp;
+    const swayY = Math.sin(time * 0.92) * vrSwayAmp * 1.25;
     rifle.position.z = recoil * 0.048;
     if (vrTwoHandBrace) {
-      _ikRecoilQ.setFromEuler(_ikRecoilEuler.set(recoil * 0.11 + vrRecoilPitch, vrRecoilYaw, 0, 'YXZ'));
+      _ikRecoilQ.setFromEuler(_ikRecoilEuler.set(recoil * 0.11 + vrRecoilPitch + swayP, vrRecoilYaw + swayY, 0, 'YXZ'));
       rifle.quaternion.multiply(_ikRecoilQ);
     } else {
-      rifle.rotation.x = recoil * 0.11 + vrRecoilPitch;
-      rifle.rotation.y = vrRecoilYaw;
+      rifle.rotation.x = recoil * 0.11 + vrRecoilPitch + swayP;
+      rifle.rotation.y = vrRecoilYaw + swayY;
     }
     updateCenterAlertVR(rawDt);
     updateCoverRestState();

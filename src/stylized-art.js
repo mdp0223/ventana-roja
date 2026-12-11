@@ -934,13 +934,13 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
       map: albBase[i],
       roughnessMap: roughBase[i],
       bumpMap: albBase[i],
-      bumpScale: 0.035,
+      bumpScale: 0.11,
       emissive: 0xffffff,
       emissiveMap: emiBase[i],
       emissiveIntensity: 0.35,
       roughness: 1.0,
-      metalness: 0.14,
-      envMapIntensity: 1.2,
+      metalness: 0.18,
+      envMapIntensity: 1.35,
       vertexColors: true
     })
   );

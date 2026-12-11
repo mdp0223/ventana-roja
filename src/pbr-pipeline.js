@@ -248,7 +248,7 @@ export function createPbrPipeline(renderer, scene) {
   }
 
   function cloneTiledTextures(set, tileMeters = 1.5) {
-    const rep = 1 / Math.max(0.05, tileMeters);
+    const rep = 1 / Math.max(0.002, tileMeters);
     const cloneTex = (t) => {
       const c = t.clone();
       c.repeat.set(rep, rep);
