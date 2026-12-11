@@ -335,6 +335,7 @@ export function createPbrPipeline(renderer, scene) {
           m.aoMap = m.roughnessMap;
           m.aoMapIntensity = 0.75;
         }
+        m.envMapIntensity = Math.max(m.envMapIntensity ?? 1.0, /weapons/i.test(url) ? 1.38 : 1.15);
         m.needsUpdate = true;
       }
     });

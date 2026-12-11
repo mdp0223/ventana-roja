@@ -190,7 +190,48 @@ export const SKIES = {
 };
 
 async function createMaterials(pbr, aniso, toonGrad) {
-  return createComicMaterialLibrary(aniso, toonGrad);
+  const base = createComicMaterialLibrary(aniso, toonGrad);
+  if (!pbr?.createPbrMaterial) return base;
+
+  // Stylized-PBR Pro: blend illustrated "dibujito detallado" readability with compressed KTX2 normal/ORM relief & HDRI reflections
+  const specs = [
+    ['deck', 'concreto', { tile: 2.6, color: 0xb6b1a6, roughness: 0.90, metalness: 0.04, disableMetalMap: true, normalScale: 0.85, envMapIntensity: 0.95, vertexColors: true }],
+    ['concrete', 'concreto', { tile: 2.8, color: 0xd4d0c6, roughness: 0.88, metalness: 0.04, disableMetalMap: true, normalScale: 0.90, envMapIntensity: 0.95, vertexColors: true }],
+    ['concreteDark', 'fundido', { tile: 2.6, color: 0xa6aab4, roughness: 0.78, metalness: 0.10, disableMetalMap: true, normalScale: 0.85, envMapIntensity: 1.0, vertexColors: true }],
+    ['darkMarble', 'fundido', { tile: 2.2, color: 0x323b4f, roughness: 0.30, metalness: 0.22, disableMetalMap: true, normalScale: 0.45, envMapIntensity: 1.35, vertexColors: true }],
+    ['brick', 'brick_pbr', { tile: 2.4, color: 0xd4856e, roughness: 0.92, metalness: 0.02, disableMetalMap: true, normalScale: 1.05, envMapIntensity: 0.85, vertexColors: true }],
+    ['scorchedBrick', 'brick_pbr', { tile: 2.4, color: 0x6f5a52, roughness: 0.95, metalness: 0.02, disableMetalMap: true, normalScale: 1.12, envMapIntensity: 0.75, vertexColors: true }],
+    ['logWood', 'madera', { tile: 2.0, color: 0xc29568, roughness: 0.84, metalness: 0.02, disableMetalMap: true, normalScale: 0.92, envMapIntensity: 0.85, vertexColors: true }],
+    ['crate', 'madera', { tile: 1.8, color: 0xd4aa76, roughness: 0.82, metalness: 0.04, disableMetalMap: true, normalScale: 0.92, envMapIntensity: 0.85, vertexColors: true }],
+    ['bark', 'madera', { tile: 1.6, color: 0x76543c, roughness: 0.92, metalness: 0.02, disableMetalMap: true, normalScale: 1.05, envMapIntensity: 0.7, vertexColors: true }],
+    ['steel', 'metal_crudo', { tile: 1.8, color: 0x7d8794, roughness: 0.44, metalness: 0.84, normalScale: 0.85, envMapIntensity: 1.35, vertexColors: true }],
+    ['steelLight', 'metal_crudo', { tile: 1.8, color: 0xbac4d2, roughness: 0.38, metalness: 0.86, normalScale: 0.75, envMapIntensity: 1.4, vertexColors: true }],
+    ['oliveSteel', 'metal_pintado', { tile: 2.0, color: 0x5d704e, roughness: 0.48, metalness: 0.56, normalScale: 0.75, envMapIntensity: 1.15, vertexColors: true }],
+    ['orangeBarrier', 'metal_pintado', { tile: 1.8, color: 0xeb7434, roughness: 0.46, metalness: 0.35, disableMetalMap: true, normalScale: 0.65, envMapIntensity: 1.1, vertexColors: true }],
+    ['rust', 'oxido', { tile: 2.0, color: 0xb8704e, roughness: 0.88, metalness: 0.32, normalScale: 1.05, envMapIntensity: 0.95, vertexColors: true }],
+    ['contRed', 'corrugated_pbr', { tile: 2.2, color: 0xc24838, roughness: 0.54, metalness: 0.58, normalScale: 1.1, envMapIntensity: 1.2, vertexColors: true }],
+    ['contBlue', 'corrugated_pbr', { tile: 2.2, color: 0x356e9c, roughness: 0.54, metalness: 0.58, normalScale: 1.1, envMapIntensity: 1.2, vertexColors: true }],
+    ['contOlive', 'corrugated_pbr', { tile: 2.2, color: 0x5c734c, roughness: 0.56, metalness: 0.52, normalScale: 1.1, envMapIntensity: 1.15, vertexColors: true }],
+    ['streetAsphalt', 'asphalt_pbr', { tile: 0.024, color: 0xb0b6c0, roughness: 0.88, metalness: 0.04, disableMetalMap: true, normalScale: 0.9, envMapIntensity: 0.95, vertexColors: false }],
+    ['asphaltDeck', 'asphalt_pbr', { tile: 2.6, color: 0xc4c8ce, roughness: 0.86, metalness: 0.04, disableMetalMap: true, normalScale: 0.85, envMapIntensity: 0.95, vertexColors: true }],
+    ['sandstone', 'sand_pbr', { tile: 2.6, color: 0xdac096, roughness: 0.94, metalness: 0.02, disableMetalMap: true, normalScale: 0.95, envMapIntensity: 0.85, vertexColors: true }],
+    ['sandbag', 'sand_pbr', { tile: 1.6, color: 0xc2b08a, roughness: 0.95, metalness: 0.02, disableMetalMap: true, normalScale: 1.0, envMapIntensity: 0.8, vertexColors: true }],
+    ['snow', 'snow_asphalt_pbr', { tile: 2.8, color: 0xeaf2f8, roughness: 0.72, metalness: 0.04, disableMetalMap: true, normalScale: 0.65, envMapIntensity: 1.15, vertexColors: true }],
+    ['ice', 'snow_asphalt_pbr', { tile: 2.2, color: 0xc2e2f5, roughness: 0.22, metalness: 0.14, disableMetalMap: true, normalScale: 0.5, envMapIntensity: 1.45, vertexColors: true }],
+    ['limestone', 'revoque', { tile: 2.6, color: 0xe0d6c2, roughness: 0.90, metalness: 0.02, disableMetalMap: true, normalScale: 0.95, envMapIntensity: 0.9, vertexColors: true }],
+    ['hillRock', 'revoque', { tile: 3.4, color: 0x909486, roughness: 0.94, metalness: 0.02, disableMetalMap: true, normalScale: 1.05, envMapIntensity: 0.8, vertexColors: true }],
+    ['vanBody', 'metal_pintado', { tile: 1.8, color: 0xe2dfd4, roughness: 0.36, metalness: 0.42, disableMetalMap: true, normalScale: 0.35, envMapIntensity: 1.3, vertexColors: true }]
+  ];
+
+  const built = await Promise.all(specs.map(([key, setName, opts]) => pbr.createPbrMaterial(setName, opts).then((m) => [key, m])));
+  for (const [key, mat] of built) {
+    if (mat) base[key] = mat;
+  }
+  if (base.vanGlass) base.vanGlass.envMapIntensity = 1.6;
+  if (base.water) base.water.envMapIntensity = 1.45;
+  if (base.neretvaWater) base.neretvaWater.envMapIntensity = 1.45;
+  if (base.jungleWater) base.jungleWater.envMapIntensity = 1.35;
+  return base;
 }
 
 function makeContactShadowTex(aniso) {
@@ -652,8 +693,9 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), mats.streetAsphalt);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = BASE;
+  ground.receiveShadow = true;
   scene.add(ground);
-  const groundPlainMat = makeToonMat({ gradientMap: toonGrad, color: 0xbfc6cc, vertexColors: false });
+  const groundPlainMat = new THREE.MeshStandardMaterial({ color: 0xbfc6cc, roughness: 0.90, metalness: 0.02, envMapIntensity: 0.82 });
 
   // Stylized instanced traffic (4 draw calls total for 14 detailed low-poly cars)
   const streetTraffic = new THREE.Group();
@@ -662,7 +704,7 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
   const vehGeo = createStylizedVehicleGeometry();
   const carInst = new THREE.InstancedMesh(
     vehGeo.bodyGeo,
-    makeToonMat({ gradientMap: toonGrad, color: 0xffffff, vertexColors: true }),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0.45, envMapIntensity: 1.35, vertexColors: true }),
     CAR_COUNT
   );
   const carCabinInst = new THREE.InstancedMesh(
@@ -820,6 +862,13 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     } else {
       ground.material = mats.streetAsphalt;
       mats.streetAsphalt.color.set(p.groundTint || '#ffffff');
+    }
+    const wetStreets = p.weather === 'rain';
+    mats.streetAsphalt.roughness = wetStreets ? 0.30 : 0.88;
+    mats.streetAsphalt.envMapIntensity = wetStreets ? 1.55 : 0.95;
+    if (mats.asphaltDeck) {
+      mats.asphaltDeck.roughness = wetStreets ? 0.34 : 0.86;
+      mats.asphaltDeck.envMapIntensity = wetStreets ? 1.45 : 0.95;
     }
 
     const wKind = p.weather || 'none';

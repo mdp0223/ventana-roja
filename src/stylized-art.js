@@ -902,6 +902,11 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
     c.width = c.height = 1024;
     return c;
   });
+  const roughCanv = Array.from({ length: N }, () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1024;
+    return c;
+  });
   const albBase = albCanv.map((c) => {
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -916,14 +921,26 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   });
+  const roughBase = roughCanv.map((c) => {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = aniso;
+    t.colorSpace = THREE.NoColorSpace;
+    return t;
+  });
 
   const sharedMats = Array.from({ length: N }, (_, i) =>
-    makeToonMat({
-      gradientMap,
+    new THREE.MeshStandardMaterial({
       map: albBase[i],
+      roughnessMap: roughBase[i],
+      bumpMap: albBase[i],
+      bumpScale: 0.035,
       emissive: 0xffffff,
       emissiveMap: emiBase[i],
       emissiveIntensity: 0.35,
+      roughness: 1.0,
+      metalness: 0.14,
+      envMapIntensity: 1.2,
       vertexColors: true
     })
   );
@@ -950,6 +967,7 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
     for (let i = 0; i < N; i++) {
       const g = albCanv[i].getContext('2d');
       const ge = emiCanv[i].getContext('2d');
+      const grRough = roughCanv[i].getContext('2d');
       const W = 1024;
       const H = 1024;
       const cell = 128;
@@ -958,6 +976,8 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
       g.fillRect(0, 0, W, H);
       ge.fillStyle = '#000000';
       ge.fillRect(0, 0, W, H);
+      grRough.fillStyle = '#e0e0e0';
+      grRough.fillRect(0, 0, W, H);
 
       // Illustrated wall texture (masonry / corrugated / logs / comic hatch)
       if (theme === 'arctic') {
@@ -1041,6 +1061,8 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
           // Bold comic ink outer shadow & frame
           g.fillStyle = 'rgba(12,12,16,0.68)';
           g.fillRect(x - 6, y - 6, ww + 12, wh + 12);
+          grRough.fillStyle = '#1e1e1e';
+          grRough.fillRect(x, y, ww, wh);
 
           if (isLit) {
             const warm =
@@ -1188,6 +1210,7 @@ export function createIllustratedFacadeSystem(aniso, gradientMap) {
 
       albBase[i].needsUpdate = true;
       emiBase[i].needsUpdate = true;
+      roughBase[i].needsUpdate = true;
       sharedMats[i].emissiveIntensity = p.emissiveI ?? 0.55;
     }
   }
