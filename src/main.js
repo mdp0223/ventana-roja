@@ -1066,7 +1066,8 @@ function drawRifleHud() {
   const windStr = Math.abs(currentWindMps) < 0.2 ? '0.0' : `${currentWindMps > 0 ? '+' : ''}${currentWindMps.toFixed(1)}`;
   const o2 = Math.round((breathStamina / 3.5) * 10);
   const specBadge = getWeaponSpecBadge(W);
-  const key = `${distB}|${zoomStr}|${windStr}|${ammo}|${reloading ? 1 : 0}|${o2}|${streak}|${W.id}|${specBadge}`;
+  const coverTag = coverRested ? '🧱' : '';
+  const key = `${distB}|${zoomStr}|${windStr}|${ammo}|${reloading ? 1 : 0}|${o2}|${streak}|${W.id}|${specBadge}|${coverTag}`;
   if (key === lastRifleHudKey) return;
   lastRifleHudKey = key;
 
@@ -1080,7 +1081,7 @@ function drawRifleHud() {
   const mono = '"IBM Plex Mono", ui-monospace, monospace';
   g.font = `700 22px ${mono}`;
   g.fillStyle = '#5dd39e';
-  g.fillText(`DIST ${distB}`, 14, 30);
+  g.fillText(`DIST ${distB}${coverTag ? ' ' + coverTag : ''}`, 14, 30);
   g.fillStyle = '#d9b36a';
   g.font = `700 18px ${mono}`;
   g.fillText(`ZOOM ${zoomStr} · V ${windStr}`, 14, 56);
@@ -1962,7 +1963,102 @@ function updateObjectHints() {
   }
 }
 
-const HUD_OVERLAY_MESHES = [hurtSphere, toastMesh, alertMesh, vrTechHud, panel, rifleHudMesh, vrHelpBtn, vrAmmoCorner, vrLaserLine, vrLaserDot, infoBadgeInst, vrInfoCard, weaponLaserLine, weaponLaserDot];
+const vrThreatCanvas = document.createElement('canvas');
+vrThreatCanvas.width = 128;
+vrThreatCanvas.height = 128;
+const vrThreatTex = new THREE.CanvasTexture(vrThreatCanvas);
+vrThreatTex.colorSpace = THREE.SRGBColorSpace;
+const vrThreatMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.42, 0.42),
+  new THREE.MeshBasicMaterial({ map: vrThreatTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })
+);
+vrThreatMesh.position.set(0, 0, -0.34);
+vrThreatMesh.renderOrder = 997;
+vrThreatMesh.frustumCulled = false;
+vrThreatMesh.visible = false;
+camera.add(vrThreatMesh);
+
+let activeThreatPos = null;
+let threatAlpha = 0;
+let threatIsHit = false;
+let threatDrawnIsHit = false;
+let suppressionT = 0;
+let coverRested = false;
+let lastCoverToastT = -10;
+const _coverProbe = new THREE.Vector3();
+
+function redrawThreatArc(isHit) {
+  threatDrawnIsHit = isHit;
+  const g = vrThreatCanvas.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.save();
+  g.translate(64, 64);
+  g.beginPath();
+  g.arc(0, 0, 56, -Math.PI * 0.5 - 0.55, -Math.PI * 0.5 + 0.55);
+  g.arc(0, 0, 40, -Math.PI * 0.5 + 0.55, -Math.PI * 0.5 - 0.55, true);
+  g.closePath();
+  g.fillStyle = isHit ? 'rgba(239, 68, 68, 0.92)' : 'rgba(251, 191, 36, 0.88)';
+  g.fill();
+  g.restore();
+  vrThreatTex.needsUpdate = true;
+}
+redrawThreatArc(false);
+
+function triggerDirectionalThreat(srcPos, isHit = false) {
+  if (!srcPos) return;
+  activeThreatPos = srcPos.clone();
+  threatAlpha = isHit ? 1.0 : Math.max(threatAlpha, 0.85);
+  threatIsHit = isHit || (threatIsHit && threatAlpha > 0.25);
+  if (threatDrawnIsHit !== threatIsHit) redrawThreatArc(threatIsHit);
+}
+
+function updateCoverRestState() {
+  if (state !== 'playing' || W.rocket || (!renderer.xr.isPresenting && !scoped)) {
+    coverRested = false;
+    return false;
+  }
+  const boxes = world.state.solidBoxes || [];
+  let rested = false;
+  if (renderer.xr.isPresenting && rifle.visible) {
+    _coverProbe.set(0, 0, -0.35);
+    rifle.localToWorld(_coverProbe);
+  } else {
+    eyePos(_coverProbe).addScaledVector(camera.getWorldDirection(V2), 0.45);
+    _coverProbe.y -= 0.16;
+  }
+  for (const b of boxes) {
+    if (!b) continue;
+    if (_coverProbe.x >= b.minX - 0.18 && _coverProbe.x <= b.maxX + 0.18
+      && _coverProbe.z >= b.minZ - 0.18 && _coverProbe.z <= b.maxZ + 0.18
+      && Math.abs(_coverProbe.y - b.maxY) <= 0.22) {
+      rested = true;
+      break;
+    }
+  }
+  if (!rested) {
+    for (const dc of world.state.destructibleCovers || []) {
+      const b = dc?.solidBox;
+      if (!dc || dc.destroyed || !b) continue;
+      if (_coverProbe.x >= b.minX - 0.18 && _coverProbe.x <= b.maxX + 0.18
+        && _coverProbe.z >= b.minZ - 0.18 && _coverProbe.z <= b.maxZ + 0.18
+        && Math.abs(_coverProbe.y - b.maxY) <= 0.22) {
+        rested = true;
+        break;
+      }
+    }
+  }
+  if (rested && !coverRested) {
+    if (renderer.xr.isPresenting) haptic(0.25, 20);
+    if (time - lastCoverToastT > 8) {
+      lastCoverToastT = time;
+      toast('🧱 Arma apoyada en cobertura (−45% retroceso)');
+    }
+  }
+  coverRested = rested;
+  return rested;
+}
+
+const HUD_OVERLAY_MESHES = [hurtSphere, vrThreatMesh, toastMesh, alertMesh, vrTechHud, panel, rifleHudMesh, vrHelpBtn, vrAmmoCorner, vrLaserLine, vrLaserDot, infoBadgeInst, vrInfoCard, weaponLaserLine, weaponLaserDot];
 
 function setHudOverlaysHidden(hide) {
   for (const m of HUD_OVERLAY_MESHES) {
@@ -2291,12 +2387,22 @@ function applyEnemySkeletalPose(t, crouch01 = 0, aim01 = 1, flinch01 = 0, dead01
   if (dead01 > 0) {
     t.fig.scale.y = 1.0;
     t.fig.position.y = t.baseY - dead01 * 0.56;
+    let sideLean = 0.38;
+    let backLean = 0.55;
+    if (t.lastHitDir) {
+      const cy = Math.cos(t.root.rotation.y);
+      const sy = Math.sin(t.root.rotation.y);
+      const localZ = -t.lastHitDir.x * sy - t.lastHitDir.z * cy;
+      const localX = t.lastHitDir.x * cy - t.lastHitDir.z * sy;
+      backLean = THREE.MathUtils.clamp(-localZ * 0.72, -0.68, 0.72) || 0.45;
+      sideLean = THREE.MathUtils.clamp(localX * 0.55, -0.52, 0.52) || 0.32;
+    }
     rotB(rb.lUpLeg, axX, -0.95 * dead01);
     rotB(rb.lLeg, axX, 1.55 * dead01);
     rotB(rb.rUpLeg, axX, -0.85 * dead01);
     rotB(rb.rLeg, axX, 1.45 * dead01);
-    rotB(rb.spine, axX, 0.55 * dead01);
-    rotB(rb.spine1, axZ, 0.38 * dead01);
+    rotB(rb.spine, axX, backLean * dead01);
+    rotB(rb.spine1, axZ, sideLean * dead01);
     rotB(rb.rArm, axZ, -0.85 * dead01);
     rotB(rb.lArm, axZ, 0.85 * dead01);
     rotB(rb.head, axX, -0.45 * dead01);
@@ -2736,6 +2842,29 @@ const spriteAddPool = [];
 const spriteNormPool = [];
 const transientLines = [];
 const rockets = [];
+const playerBullets = [];
+
+function getWeaponMuzzleVel(w = W) {
+  if (!w) return 760;
+  if (w.id === 'sniper' || w.id === 'mosin' || w.id === 'm40' || w.id === 'kar98k' || w.id === 'm28') return 860;
+  if (w.id === 'svd' || w.id === 'psg1' || w.id === 'm76') return 780;
+  if (w.id === 'wa2000') return 560;
+  if (w.id === 'carbine') return 700;
+  if (w.id === 'lmg') return 730;
+  return 740;
+}
+
+function classifyHitSurface(obj) {
+  if (!obj) return 'concrete';
+  if (obj.userData?.destructibleCover?.coverMat) return obj.userData.destructibleCover.coverMat;
+  const hitMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+  const objName = String(obj.name || hitMat?.name || '').toLowerCase();
+  if (obj.userData?.breakableGlass || objName.includes('glass')) return 'glass';
+  if ((hitMat?.metalness ?? 0) >= 0.45 || objName.includes('metal') || objName.includes('car') || obj.userData?.isWindowFrame) return 'metal';
+  if ((hitMat?.color && hitMat.color.r > hitMat.color.b * 1.25 && hitMat.color.g < 0.55)
+    || objName.includes('wood') || objName.includes('crate') || objName.includes('door')) return 'wood';
+  return 'concrete';
+}
 const grenades = [];
 
 const _grenBodyGeo = new THREE.SphereGeometry(0.046, 12, 9);
@@ -3155,6 +3284,14 @@ function spawnEnemyTracer(muzzleOrigin, aimTarget, chance, isDecoy = false) {
   const dir = aimTarget.clone().sub(muzzleOrigin);
   const totalDist = Math.max(0.5, dir.length());
   dir.divideScalar(totalDist);
+  if (!isDecoy) {
+    const distSound = muzzleOrigin.distanceTo(eyePos(V1));
+    const delayMs = Math.min(650, Math.round((distSound / 343) * 1000));
+    const srcCopy = muzzleOrigin.clone();
+    setTimeout(() => {
+      if (state === 'playing') xrKit?.audio?.playGunshot?.('sniper', srcCopy);
+    }, delayMs);
+  }
   const glow = allocSprite(true);
   glow.material.map = glowTex;
   glow.material.color.setHex(0xff8e36);
@@ -3171,6 +3308,7 @@ function spawnEnemyTracer(muzzleOrigin, aimTarget, chance, isDecoy = false) {
     totalDist,
     traveled: 0,
     smokeAcc: 0,
+    whizzed: false,
     chance,
     isDecoy,
     glow
@@ -3666,6 +3804,10 @@ function updateFx(dt) {
         sh.v.y *= -0.35;
         sh.v.x *= 0.6;
         sh.v.z *= 0.6;
+        if (!sh.clinked) {
+          sh.clinked = true;
+          xrKit?.audio?.playUi?.('click', sh.pos);
+        }
       }
       if (sh.age > 2.4) shells.splice(i, 1);
     }
@@ -3707,6 +3849,150 @@ function updateFx(dt) {
     }
     sparkInst.instanceMatrix.needsUpdate = true;
     sparkInst.userData.hadActive = sparks.length > 0;
+  }
+
+  for (let i = playerBullets.length - 1; i >= 0; i--) {
+    const b = playerBullets[i];
+    b.age += dt;
+    if (b.age >= b.maxAge) {
+      playerBullets.splice(i, 1);
+      continue;
+    }
+    const subSteps = Math.max(1, Math.min(8, Math.ceil((b.vel.length() * dt) / 42)));
+    const subDt = dt / subSteps;
+    let alive = true;
+    const visStart = b.pos.clone();
+
+    for (let s = 0; s < subSteps && alive; s++) {
+      b.vel.y -= 9.81 * subDt;
+      b.vel.x += currentWindMps * 0.45 * b.windMul * subDt;
+      const spdNow = b.vel.length();
+      if (spdNow < 40) { alive = false; break; }
+      const stepDist = spdNow * subDt;
+      const stepDir = b.vel.clone().divideScalar(spdNow);
+      ray.set(b.pos, stepDir);
+      ray.far = stepDist + 0.08;
+      const hits = ray.intersectObjects(rayList, false);
+      let consumed = false;
+
+      for (const h of hits) {
+        if (h.object.userData?.breakableGlass) {
+          shatterGlass(h.object, h.point, stepDir);
+          b.vel.multiplyScalar(0.94);
+          continue;
+        }
+        if (b.isMosinAp && h.object.userData?.isWindowFrame) {
+          spawnSparks(h.point, 6);
+          continue;
+        }
+        const t = h.object.userData.t;
+        if (t) {
+          if (b.hitSet.has(t)) continue;
+          b.hitSet.add(t);
+          t.lastHitDir = stepDir.clone();
+          onHitTarget(t, !!h.object.userData.head, Math.round(b.traveled + h.distance), h.point, b.dmgMul);
+          if (b.pierceLeft > 0) {
+            b.pierceLeft--;
+            b.dmgMul *= 0.85;
+            continue;
+          }
+          b.pos.copy(h.point);
+          alive = false;
+          consumed = true;
+          break;
+        }
+
+        if (h.face?.normal) {
+          _decalNormalMat.getNormalMatrix(h.object.matrixWorld);
+          _decalNorm.copy(h.face.normal).applyMatrix3(_decalNormalMat).normalize();
+        } else {
+          _decalNorm.copy(stepDir).negate();
+        }
+        const surface = classifyHitSurface(h.object);
+        const decalSurf = surface === 'masonry' || surface === 'sandbag' ? 'concrete' : surface;
+        spawnImpactDecal(h.point, _decalNorm, Math.round(b.traveled + h.distance), decalSurf);
+        xrKit?.audio?.playImpact?.(surface === 'masonry' ? 'concrete' : surface, h.point, 0.78);
+        puffAt(h.point, 0.48, surface === 'wood' ? 0xb48a5c : 0xa39d92, 0.5, 1.5);
+        flashAt(h.point, 0xffd28a, 0.25, 0.05);
+        spawnSparks(h.point, surface === 'metal' ? 12 : 6);
+
+        const dc = h.object.userData?.destructibleCover;
+        if (dc && !dc.destroyed) {
+          const res = world.damageCover(dc, b.isLmg ? 10 : 18);
+          spawnDebris(h.point, res.stageChanged ? 10 : 4);
+          if (res.destroyed) rebuildRay();
+        }
+
+        if (h.object.userData?.isWindowFrame) {
+          for (const tg of targets) {
+            if (tg.glassPane && !tg.glassPane.userData?.broken && tg.glassPane.getWorldPosition(V2).distanceTo(h.point) < 1.35) {
+              shatterGlass(tg.glassPane, h.point, stepDir);
+            }
+          }
+        } else {
+          for (const gp of world.state.glassPanes || []) {
+            if (gp && !gp.userData?.broken && gp.getWorldPosition(V2).distanceTo(h.point) < 1.35) shatterGlass(gp, h.point, stepDir);
+          }
+          for (const gp of world.state.cityGlassPanes || []) {
+            if (gp && !gp.userData?.broken && gp.getWorldPosition(V2).distanceTo(h.point) < 1.35) shatterGlass(gp, h.point, stepDir);
+          }
+        }
+
+        if (b.isLmg) {
+          let suppressedAny = false;
+          for (const tg of targets) {
+            if (tg.type === 'enemy' && (tg.state === 'aim' || tg.state === 'burst')) {
+              if (targetPos(tg).distanceTo(h.point) < 3.2) {
+                tg.t = Math.max(0, tg.t - 0.85);
+                suppressedAny = true;
+              }
+            }
+          }
+          if (suppressedAny && time - lastSuppressToastT > 2.8) {
+            lastSuppressToastT = time;
+            toast('🔥 Fuego de supresión frenó al tirador');
+          }
+        }
+
+        if ((surface === 'wood' || dc?.penetrable) && b.woodPenLeft > 0 && spdNow > 360) {
+          b.woodPenLeft--;
+          b.dmgMul *= 0.68;
+          b.vel.multiplyScalar(0.72);
+          spawnDebris(h.point, 6);
+          b.pos.copy(h.point).addScaledVector(stepDir, 0.28);
+          b.traveled += h.distance + 0.28;
+          consumed = true;
+          break;
+        }
+        if ((surface === 'metal' || dc?.ricochet) && b.ricochetLeft > 0 && Math.abs(stepDir.dot(_decalNorm)) < 0.38) {
+          b.ricochetLeft--;
+          b.dmgMul *= 0.55;
+          b.vel.reflect(_decalNorm).multiplyScalar(0.58);
+          sfx.whiz();
+          spawnSparks(h.point, 12);
+          b.pos.copy(h.point).addScaledVector(_decalNorm, 0.08);
+          b.traveled += h.distance;
+          consumed = true;
+          break;
+        }
+
+        b.pos.copy(h.point);
+        alive = false;
+        consumed = true;
+        break;
+      }
+
+      if (!consumed) {
+        b.pos.addScaledVector(stepDir, stepDist);
+        b.traveled += stepDist;
+      }
+      if (b.traveled > 1100) { alive = false; break; }
+    }
+
+    if (visStart.distanceToSquared(b.pos) > 0.04 && (b.traveled > 3 || b.age < 0.08)) {
+      addStreak(visStart, b.pos, b.traceCol, b.isMosinAp ? 0.095 : 0.06);
+    }
+    if (!alive) playerBullets.splice(i, 1);
   }
 
   for (let i = rockets.length - 1; i >= 0; i--) {
@@ -3939,6 +4225,24 @@ function updateFx(dt) {
         puffAt(tr.pos.clone(), 0.36, 0xd0c9bc, 0.42, 1.3);
       }
 
+      if (!tr.isDecoy && !tr.whizzed && state === 'playing') {
+        const curEye = eyePos(V1);
+        const segVec = V2.copy(tr.pos).sub(prevPos);
+        const segLenSq = segVec.lengthSq();
+        if (segLenSq > 1e-4) {
+          const tProj = THREE.MathUtils.clamp(V3.copy(curEye).sub(prevPos).dot(segVec) / segLenSq, 0, 1);
+          const closestPt = prevPos.clone().addScaledVector(segVec, tProj);
+          if (closestPt.distanceTo(curEye) < 1.65) {
+            tr.whizzed = true;
+            sfx.whiz();
+            xrKit?.audio?.playWhoosh?.(closestPt, 1.35);
+            triggerDirectionalThreat(tr.muzzleOrigin, false);
+            suppressionT = Math.min(1.0, suppressionT + 0.45);
+            if (renderer.xr.isPresenting) haptic(0.3, 28);
+          }
+        }
+      }
+
       if (!tr.isDecoy && liveGlass.length > 0 && segLen > 0.02) {
         coverRay.set(prevPos, tr.dir);
         coverRay.far = segLen;
@@ -3972,14 +4276,22 @@ function updateFx(dt) {
             const dmg = 14 * campMul;
             const res = world.damageCover(dc, dmg);
             spawnDebris(imp, res.stageChanged ? 16 : 6);
+            if (res.coverMat === 'metal') {
+              spawnSparks(imp, 12);
+              xrKit?.audio?.playImpact?.('metal', imp, 0.85);
+            }
             if (res.stageChanged) {
               sfx.wallCrumble(imp);
-              if (res.stage === 1) toast('🧱 ¡Tu pared se está agrietando! Cambiá de cobertura', 'bad');
-              else if (res.stage === 2) toast('⚠️ ¡Cobertura cediendo! Te quedás sin protección', 'bad');
-              else if (res.stage === 3) {
+              if (!res.canCollapse) {
+                if (distToPlayer < 4.2) toast('🧱 Pared descascarada por impacto (estructura firme)');
+              } else if (res.stage === 1) {
+                toast('🪵 ¡Tu cobertura se está astillando! Cambiá de lugar', 'bad');
+              } else if (res.stage === 2) {
+                toast('⚠️ ¡Cobertura débil por ceder!', 'bad');
+              } else if (res.destroyed) {
                 puffAt(imp, 2.2, 0x7d766e, 1.2, 2.6);
                 rebuildRay();
-                toast('🧱💥 ¡PARED DESTRUIDA! Quedaste expuesto', 'bad');
+                toast('💥 ¡Cobertura destrozada! Quedaste expuesto', 'bad');
               }
             }
           } else if (distToPlayer < 4.2) {
@@ -4016,9 +4328,11 @@ function updateFx(dt) {
             kick = Math.max(kick, 0.004);
             toast(covered ? '🛡️ ¡Te cubriste a tiempo!' : '💨 ¡Esquivaste el disparo!');
           } else if (Math.random() < tr.chance) {
-            playerHit();
+            playerHit(null, tr.muzzleOrigin);
           } else {
             sfx.whiz();
+            triggerDirectionalThreat(tr.muzzleOrigin, false);
+            suppressionT = Math.min(1.0, suppressionT + 0.35);
             kick = Math.max(kick, 0.005);
             toast('¡Pasó rozando! Buscá cobertura');
           }
@@ -4042,10 +4356,22 @@ function updateFx(dt) {
   }
 
   if (hurtT > 0) hurtT = Math.max(0, hurtT - dt);
-  const ho = (hurtT / 0.6) * 0.78;
+  if (suppressionT > 0) suppressionT = Math.max(0, suppressionT - dt * 1.4);
+  if (threatAlpha > 0) threatAlpha = Math.max(0, threatAlpha - dt * 0.85);
+  const ho = Math.min(0.85, (hurtT / 0.6) * 0.78 + suppressionT * 0.22);
   $('hurt').style.opacity = ho.toFixed(3);
   hurtSphere.material.opacity = ho * 0.62;
   hurtSphere.visible = ho > 0.01;
+  if (vrThreatMesh.visible = (renderer.xr.isPresenting && threatAlpha > 0.02 && !!activeThreatPos)) {
+    const eye = eyePos(V1);
+    const dx = activeThreatPos.x - eye.x;
+    const dz = activeThreatPos.z - eye.z;
+    const threatAz = Math.atan2(dx, -dz);
+    camera.getWorldDirection(V2);
+    const camAz = Math.atan2(V2.x, -V2.z);
+    vrThreatMesh.rotation.z = -(threatAz - camAz);
+    vrThreatMesh.material.opacity = Math.min(0.95, threatAlpha);
+  }
 }
 
 /* ---------------- Locomoción + Colisiones + Escalada + Señuelo + Pulso ---------------- */
@@ -5792,6 +6118,7 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
   else if (W.id === 'svd' && weaponState.svdRangefinder) recoilMul = 0.65;
   else if (isMosinAp) recoilMul = 1.25;
   if (vrTwoHandBrace) recoilMul *= 0.55;
+  if (coverRested) recoilMul *= 0.55;
   recoil = (W.rocket ? 1.25 : W.id === 'lmg' ? 0.45 : 0.95) * recoilMul;
   kick = Math.min(0.05, kick + W.recoilKick * recoilMul * (fovNow / 72 + 0.18));
 
@@ -5820,15 +6147,9 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
     shotDir.normalize();
   }
   aimBloom = Math.min(W.maxBloom ?? 0.015, aimBloom + (W.bloomPerShot ?? 0.003) * recoilMul);
-  const stabilized = (breathHeld && !breathExhausted) || vrTwoHandBrace || (W.id === 'm28' && weaponState.m28Focus) || (W.id === 'm40' && weaponState.m40Focus);
+  const stabilized = (breathHeld && !breathExhausted) || vrTwoHandBrace || coverRested || (W.id === 'm28' && weaponState.m28Focus) || (W.id === 'm40' && weaponState.m40Focus);
   const sniperLaserAid = (W.id === 'sniper' && weaponState.sniperLaser) || (W.id === 'psg1' && weaponState.psgLaser);
   const windAidMul = W.id === 'm76' && weaponState.m76Zeroed ? 0.35 : (sniperLaserAid ? 0.30 : 1.0);
-  if (!W.rocket && !stabilized && currentRangeM > 75) {
-    const tFl = ((currentRangeM - 70) / 360) * (sniperLaserAid ? 0.30 : 1.0);
-    shotDir.y -= 0.0020 * tFl;
-    shotDir.x += (currentWindMps * 0.00042) * ((currentRangeM - 70) / 360) * windAidMul;
-    shotDir.normalize();
-  }
 
   if (W.rocket) {
     ray.set(origin, shotDir);
@@ -5864,90 +6185,31 @@ function shoot(origin, dir, muzzlePos, isBurstFollowup = false) {
   const shellOrigin = (muzzlePos ? origin.clone().addScaledVector(shotDir, 0.35) : origin.clone().addScaledVector(shotDir, 0.45).add(new THREE.Vector3(0, -0.1, 0))).addScaledVector(rgt, 0.12);
   ejectShell(shellOrigin, rgt);
 
-  ray.set(origin, shotDir);
-  ray.far = 1400;
-  const hits = ray.intersectObjects(rayList, false);
-  let end = origin.clone().addScaledVector(shotDir, 600);
-  let pierceLeft = isMosinAp ? 1 : 0;
-  const hitTargetsSet = new Set();
-
-  for (const h of hits) {
-    if (h.object.userData?.breakableGlass) {
-      shatterGlass(h.object, h.point, shotDir);
-      continue;
-    }
-    if (isMosinAp && h.object.userData?.isWindowFrame) {
-      spawnSparks(h.point, 6);
-      continue;
-    }
-    end = h.point;
-    const t = h.object.userData.t;
-    if (t) {
-      if (hitTargetsSet.has(t)) continue;
-      hitTargetsSet.add(t);
-      onHitTarget(t, !!h.object.userData.head, Math.round(h.distance), h.point);
-      if (pierceLeft > 0) {
-        pierceLeft--;
-        continue;
-      }
-    } else {
-      if (h.face?.normal) {
-        _decalNormalMat.getNormalMatrix(h.object.matrixWorld);
-        _decalNorm.copy(h.face.normal).applyMatrix3(_decalNormalMat);
-      } else {
-        _decalNorm.copy(shotDir).negate();
-      }
-      const hitMat = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material;
-      const objName = String(h.object.name || hitMat?.name || '').toLowerCase();
-      const surface = h.object.userData?.breakableGlass || objName.includes('glass') ? 'glass'
-        : ((hitMat?.metalness ?? 0) >= 0.45 || objName.includes('metal') || objName.includes('car') || h.object.userData?.isWindowFrame) ? 'metal'
-        : ((hitMat?.color && hitMat.color.r > hitMat.color.b * 1.25 && hitMat.color.g < 0.55) || objName.includes('wood') || objName.includes('crate') || objName.includes('door')) ? 'wood'
-        : 'concrete';
-      spawnImpactDecal(h.point, _decalNorm, Math.round(h.distance), surface);
-      xrKit?.audio?.playImpact?.(surface, h.point, 0.78);
-      puffAt(h.point, 0.5, 0xa39d92, 0.5, 1.6);
-      flashAt(h.point, 0xffd28a, 0.25, 0.05);
-      spawnSparks(h.point, 8);
-      if (h.object.userData?.isWindowFrame) {
-        for (const tg of targets) {
-          if (tg.glassPane && !tg.glassPane.userData?.broken && tg.glassPane.getWorldPosition(V2).distanceTo(h.point) < 1.35) {
-            shatterGlass(tg.glassPane, h.point, shotDir);
-          }
-        }
-      } else {
-        for (const gp of world.state.glassPanes || []) {
-          if (gp && !gp.userData?.broken && gp.getWorldPosition(V2).distanceTo(h.point) < 1.35) {
-            shatterGlass(gp, h.point, shotDir);
-          }
-        }
-        for (const gp of world.state.cityGlassPanes || []) {
-          if (gp && !gp.userData?.broken && gp.getWorldPosition(V2).distanceTo(h.point) < 1.35) {
-            shatterGlass(gp, h.point, shotDir);
-          }
-        }
-      }
-      if (isLmg) {
-        let suppressedAny = false;
-        for (const tg of targets) {
-          if (tg.type === 'enemy' && (tg.state === 'aim' || tg.state === 'burst')) {
-            if (targetPos(tg).distanceTo(h.point) < 3.2) {
-              tg.t = Math.max(0, tg.t - 0.85);
-              suppressedAny = true;
-            }
-          }
-        }
-        if (suppressedAny && time - lastSuppressToastT > 2.8) {
-          lastSuppressToastT = time;
-          toast('🔥 Fuego de supresión frenó al tirador');
-        }
-      }
-    }
-    break;
-  }
   const traceStart = muzzlePos || origin.clone().addScaledVector(shotDir, 0.6).add(new THREE.Vector3(0.08, -0.1, 0));
   const traceCol = isMosinAp ? 0xfff2a8 : W.silenced ? 0x9ef5d8 : 0xffe2a0;
-  addStreak(traceStart, end, traceCol, isMosinAp ? 0.11 : 0.075);
-  if (muzzlePos && !W.silenced) flashAt(muzzlePos, 0xffc46b, 0.24, 0.05);
+  if (muzzlePos && !W.silenced) {
+    flashAt(muzzlePos, 0xffc46b, 0.24, 0.05);
+    puffAt(muzzlePos, 0.24, 0xd8d4cc, 0.30, 0.85);
+  }
+  const muzzleSpd = getWeaponMuzzleVel(W) * (isMosinAp ? 1.08 : 1.0);
+  playerBullets.push({
+    pos: origin.clone(),
+    vel: shotDir.clone().multiplyScalar(muzzleSpd),
+    age: 0,
+    maxAge: 2.8,
+    dmgMul: 1.0,
+    pierceLeft: isMosinAp ? 1 : 0,
+    woodPenLeft: W.id === 'pistol' || W.id === 'mp5' ? 0 : 1,
+    ricochetLeft: 1,
+    isLmg,
+    isMosinAp,
+    isSilenced: !!W.silenced,
+    windMul: stabilized ? 0.35 : windAidMul,
+    traceCol,
+    hitSet: new Set(),
+    traveled: 0
+  });
+  addStreak(traceStart, origin.clone().addScaledVector(shotDir, 18), traceCol, isMosinAp ? 0.08 : 0.05);
 
   if (isLimitedAmmoActive()) weaponInventory.set(W.id, { mag: ammo, reserve: reserveAmmo });
   if (ammo <= 0) {
@@ -6082,7 +6344,7 @@ function calcShotDamage(w, head, distM = 0) {
   return dmg;
 }
 
-function onHitTarget(t, head, distM = 0, hitPt = null) {
+function onHitTarget(t, head, distM = 0, hitPt = null, dmgMul = 1.0) {
   const isPostedCover = t.state === 'cover' && t.stanceMode === 'posted_hidden';
   if (!(t.state === 'in' || t.state === 'idle' || t.state === 'aim' || t.state === 'burst' || t.state === 'reload' || isPostedCover)) return;
   if (t.type === 'decoy') {
@@ -6104,7 +6366,7 @@ function onHitTarget(t, head, distM = 0, hitPt = null) {
   }
   if (t.type === 'enemy') {
     roundHits++;
-    const dmg = calcShotDamage(W, head, distM);
+    const dmg = calcShotDamage(W, head, distM) * dmgMul;
     t.hp = Math.max(0, (t.hp ?? 100) - dmg);
     if (t.hp > 0) {
       t.flinchT = 0.35;
@@ -6227,11 +6489,13 @@ function enemyFire(t, isSuppressive = false) {
   spawnEnemyTracer(muzzleOrigin, aimTarget, chance, false);
 }
 
-function playerHit(customMsg) {
+function playerHit(customMsg, srcPos = null) {
   lives--;
   roundDamageTaken++;
   streak = 0;
   hurtT = 0.62;
+  suppressionT = Math.min(1.0, suppressionT + 0.6);
+  if (srcPos) triggerDirectionalThreat(srcPos, true);
   sfx.hurt();
   hapticDual(1, 0.65, 240);
   toast(customMsg || `💥 Te dieron · Vidas ${lives}/${maxLives}`, 'bad');
@@ -6916,6 +7180,10 @@ function computeMissionWind() {
 function startPlay() {
   for (const rk of rockets.slice()) scene.remove(rk.grp);
   rockets.length = 0;
+  playerBullets.length = 0;
+  threatAlpha = 0;
+  suppressionT = 0;
+  coverRested = false;
   clearGrenades();
   clearEnemyTracers();
   clearShards();
@@ -7114,6 +7382,7 @@ function hideActive() {
   }
   for (const rk of rockets.slice()) scene.remove(rk.grp);
   rockets.length = 0;
+  playerBullets.length = 0;
   clearGrenades();
   clearEnemyTracers();
 }
@@ -8604,7 +8873,7 @@ function updateFlatCam(dt) {
     if (nearC) $('hClimbBtn').textContent = nearC.dir === 'up' ? `⬆ Subir ${nearC.c.label} (F)` : '⬇ Bajar escalera (F)';
     $('hStance').textContent = stanceLabel();
 
-    const swayAmp = scoped ? (holding ? 0.00018 : (W.swayBase ?? 0.0014)) : 0;
+    const swayAmp = scoped ? (holding ? 0.00018 : (W.swayBase ?? 0.0014)) * (coverRested ? 0.55 : 1.0) : 0;
     camera.rotation.set(pitch + Math.sin(time * 1.35) * swayAmp + kick, yaw + Math.sin(time * 0.9) * swayAmp * 1.3, 0);
     const showScope = scoped && fovNow < 34;
     $('scope').hidden = !showScope;
@@ -9069,6 +9338,7 @@ renderer.setAnimationLoop((now, xrFrame) => {
       rifle.rotation.y = vrRecoilYaw;
     }
     updateCenterAlertVR(rawDt);
+    updateCoverRestState();
 
     vrTechHud.visible = vrTechHudEnabled;
     vrHelpBtn.visible = (state === 'help' || state === 'paused') || (state === 'playing' && !scopeRenderedActive);

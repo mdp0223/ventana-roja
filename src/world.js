@@ -949,6 +949,20 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     contactShadowGeos.push(decal);
   }
 
+  function classifyCoverMaterial(matKey) {
+    if (matKey === 'crate' || matKey === 'logWood' || matKey === 'bamboo' || matKey === 'bark') {
+      return { coverMat: 'wood', canCollapse: true, minScaleY: 0.14, hpMul: 0.55, dmgMul: 1.35, penetrable: true, ricochet: false };
+    }
+    if (matKey === 'sandbag' || matKey === 'sandstone') {
+      return { coverMat: 'sandbag', canCollapse: true, minScaleY: 0.34, hpMul: 1.15, dmgMul: 0.90, penetrable: false, ricochet: false };
+    }
+    if (matKey === 'steel' || matKey === 'steelLight' || matKey === 'oliveSteel' || matKey === 'rust'
+      || matKey === 'contRed' || matKey === 'contBlue' || matKey === 'contOlive' || matKey === 'orangeBarrier') {
+      return { coverMat: 'metal', canCollapse: false, minScaleY: 0.96, hpMul: 2.4, dmgMul: 0.22, penetrable: false, ricochet: true };
+    }
+    return { coverMat: 'masonry', canCollapse: false, minScaleY: 0.80, hpMul: 1.85, dmgMul: 0.55, penetrable: false, ricochet: false };
+  }
+
   function addBox(w, h, d, x, y, z, matOrKey, opts = {}) {
     const matKey = typeof matOrKey === 'string' ? matOrKey : null;
     const mat = matKey ? (mats[matKey] || mats.concrete) : matOrKey;
@@ -991,19 +1005,22 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
     );
 
     if (isDestructible) {
+      const matProfile = classifyCoverMaterial(matKey);
       const cloneMat = mat.clone();
       const geo = makeWorldUvBox(w, h, d, new THREE.Matrix4());
       const m = new THREE.Mesh(geo, cloneMat);
       m.position.set(x, y, z);
       m.castShadow = opts.castShadow !== false;
       m.receiveShadow = opts.receiveShadow !== false;
+      const baseHp = Math.round(90 + Math.min(80, w * h * 18));
       const entry = {
         mesh: m,
         solidBox: boxRef,
         baseY: y,
         baseH: h,
         minY: y - h / 2,
-        maxHp: Math.round(90 + Math.min(80, w * h * 18)),
+        ...matProfile,
+        maxHp: Math.round(baseHp * matProfile.hpMul),
         hp: 0,
         stage: 0,
         destroyed: false,
@@ -2596,7 +2613,9 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
 
   const _damageTint = new THREE.Color(0x4a4540);
   function applyCoverStage(entry) {
-    const sy = entry.stage === 3 ? 0.14 : entry.stage === 2 ? 0.54 : entry.stage === 1 ? 0.88 : 1.0;
+    const minSy = entry.minScaleY ?? 0.14;
+    const tStage = entry.stage === 3 ? 1.0 : entry.stage === 2 ? 0.62 : entry.stage === 1 ? 0.28 : 0.0;
+    const sy = 1.0 + (minSy - 1.0) * tStage;
     entry.mesh.scale.set(1, sy, 1);
     entry.mesh.position.y = entry.minY + (entry.baseH * sy) * 0.5;
     entry.mesh.updateMatrixWorld(true);
@@ -2604,26 +2623,35 @@ export async function createWorld(scene, renderer, glowTex, pbr) {
       entry.solidBox.maxY = entry.minY + entry.baseH * sy;
     }
     if (entry.origColor && entry.mesh.material?.color) {
-      const darkK = entry.stage === 3 ? 0.62 : entry.stage === 2 ? 0.42 : entry.stage === 1 ? 0.20 : 0;
+      const darkK = entry.stage === 3 ? (entry.canCollapse ? 0.62 : 0.38) : entry.stage === 2 ? 0.30 : entry.stage === 1 ? 0.16 : 0;
       entry.mesh.material.color.copy(entry.origColor).lerp(_damageTint, darkK);
     }
   }
 
   function damageCover(entry, amount) {
-    if (!entry || entry.destroyed) return { stageChanged: false, stage: 3, destroyed: true };
-    entry.hp = Math.max(0, entry.hp - amount);
+    if (!entry || entry.destroyed) {
+      return { stageChanged: false, stage: 3, destroyed: Boolean(entry?.destroyed), coverMat: entry?.coverMat || 'masonry', canCollapse: Boolean(entry?.canCollapse) };
+    }
+    const scaledDmg = Math.max(0, amount * (entry.dmgMul ?? 1.0));
+    entry.hp = Math.max(0, entry.hp - scaledDmg);
     const ratio = entry.hp / Math.max(1, entry.maxHp);
     const nextStage = ratio <= 0 ? 3 : ratio <= 0.34 ? 2 : ratio <= 0.68 ? 1 : 0;
     const stageChanged = nextStage !== entry.stage;
     entry.stage = nextStage;
-    if (nextStage === 3) {
+    if (entry.canCollapse && nextStage === 3) {
       entry.destroyed = true;
       applyCoverStage(entry);
       syncOccluders();
     } else if (stageChanged) {
       applyCoverStage(entry);
     }
-    return { stageChanged, stage: nextStage, destroyed: entry.destroyed };
+    return {
+      stageChanged,
+      stage: nextStage,
+      destroyed: entry.destroyed,
+      coverMat: entry.coverMat || 'masonry',
+      canCollapse: Boolean(entry.canCollapse)
+    };
   }
 
   function resetDestructibleCovers() {
