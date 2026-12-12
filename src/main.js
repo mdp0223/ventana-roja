@@ -987,13 +987,21 @@ scene.add(weaponLaserDot);
   rifle.add(tube, ring);
 }
 
-const scopeRT = new THREE.WebGLRenderTarget(384, 384, { samples: 0 });
-scopeRT.texture.colorSpace = THREE.SRGBColorSpace;
+const scopeRT = new THREE.WebGLRenderTarget(384, 384, {
+  samples: 0,
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  generateMipmaps: false,
+  depthBuffer: true,
+  stencilBuffer: false,
+});
+scopeRT.texture.colorSpace = THREE.LinearSRGBColorSpace;
 const scopeCam = new THREE.PerspectiveCamera(5, 1, 0.06, 1600);
 scopeCam.position.set(0, 0.082, -0.26);
 rifle.add(scopeCam);
 
 const lensMat = new THREE.ShaderMaterial({
+  toneMapped: true,
   uniforms: {
     tRT: { value: scopeRT.texture }, tVid: { value: null }, useVid: { value: 0 }, activeAim: { value: 0 },
     thermalMode: { value: 0 },
@@ -1006,41 +1014,47 @@ const lensMat = new THREE.ShaderMaterial({
     'varying vec2 vUv;',
     'void main(){',
     '  float rimD=length(vUv-0.5);',
+    '  vec3 col;',
     '  if(activeAim<0.5){',
-    '    vec3 coated=mix(vec3(0.04,0.09,0.08), vec3(0.012,0.02,0.028), smoothstep(0.0,0.5,rimD));',
-    '    gl_FragColor=vec4(coated,1.0);',
-    '    return;',
+    '    col=mix(vec3(0.04,0.09,0.08), vec3(0.012,0.02,0.028), smoothstep(0.0,0.5,rimD));',
+    '  } else {',
+    '    vec4 v=texture2D(tRT,vUv); col=v.rgb;',
+    '    if(useVid>0.5){',
+    '      vec3 d=M*normalize(vec3((vUv.x*2.0-1.0)*tanS,(vUv.y*2.0-1.0)*tanS,-1.0));',
+    '      vec3 bg=vec3(0.0);',
+    '      if(d.z<-0.01){ vec2 p=d.xy/(-d.z); vec2 uv=vec2(0.5+p.x/tanCam.x*0.5,0.5+p.y/tanCam.y*0.5);',
+    '        if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0) bg=texture2D(tVid,uv).rgb; }',
+    '      col=mix(bg,v.rgb,v.a);',
+    '    }',
+    '    if(thermalMode>0.5){',
+    '      float lum=dot(col, vec3(0.299,0.587,0.114));',
+    '      float warmth=clamp((col.r - col.g)*1.9 + max(0.0, col.r - 0.65)*0.9, 0.0, 1.0);',
+    '      float coolth=clamp((col.b - col.r)*1.6, 0.0, 1.0);',
+    '      vec3 coldBg=mix(vec3(0.02,0.09,0.08), vec3(0.10,0.34,0.28), smoothstep(0.05,0.85,lum));',
+    '      col=mix(coldBg, vec3(0.22,0.78,1.0), coolth*0.85);',
+    '      col=mix(col, vec3(1.0,0.52,0.12), warmth);',
+    '    }',
+    '    float eb=length((vUv-0.5)-eyeOffset*0.65);',
+    '    float vig=1.0-smoothstep(0.36,0.53,eb);',
+    '    col*=mix(0.18,1.0,vig);',
     '  }',
-    '  vec4 v=texture2D(tRT,vUv); vec3 col=v.rgb;',
-    '  if(useVid>0.5){',
-    '    vec3 d=M*normalize(vec3((vUv.x*2.0-1.0)*tanS,(vUv.y*2.0-1.0)*tanS,-1.0));',
-    '    vec3 bg=vec3(0.0);',
-    '    if(d.z<-0.01){ vec2 p=d.xy/(-d.z); vec2 uv=vec2(0.5+p.x/tanCam.x*0.5,0.5+p.y/tanCam.y*0.5);',
-    '      if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0) bg=texture2D(tVid,uv).rgb; }',
-    '    col=mix(bg,v.rgb,v.a);',
-    '  }',
-    '  if(thermalMode>0.5){',
-    '    float lum=dot(col, vec3(0.299,0.587,0.114));',
-    '    float warmth=clamp((col.r - col.g)*1.9 + max(0.0, col.r - 0.65)*0.9, 0.0, 1.0);',
-    '    float coolth=clamp((col.b - col.r)*1.6, 0.0, 1.0);',
-    '    vec3 coldBg=mix(vec3(0.02,0.09,0.08), vec3(0.10,0.34,0.28), smoothstep(0.05,0.85,lum));',
-    '    col=mix(coldBg, vec3(0.22,0.78,1.0), coolth*0.85);',
-    '    col=mix(col, vec3(1.0,0.52,0.12), warmth);',
-    '  }',
-    '  float eb=length((vUv-0.5)-eyeOffset*0.65);',
-    '  float vig=1.0-smoothstep(0.36,0.53,eb);',
-    '  col*=mix(0.18,1.0,vig);',
     '  gl_FragColor=vec4(col,1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
     '}'
   ].join('\n')
 });
 const lens = new THREE.Mesh(new THREE.CircleGeometry(0.032, 36), lensMat);
 lens.position.set(0, 0.082, 0.068);
+lens.renderOrder = 1;
+lens.frustumCulled = false;
 rifle.add(lens);
 
 const retMat = new THREE.MeshBasicMaterial({ map: reticleTextures.sniper, transparent: true, fog: false, depthWrite: false });
 const ret = new THREE.Mesh(new THREE.CircleGeometry(0.032, 36), retMat);
 ret.position.set(0, 0.082, 0.0685);
+ret.renderOrder = 2;
+ret.frustumCulled = false;
 rifle.add(ret);
 
 // Display OLED diegético en el riel lateral del rifle (1 draw call, update lazy)
@@ -1603,7 +1617,7 @@ function drawVrTechHud() {
   g.fillText(`DC ${perfStats.calls} · TRI ${(perfStats.tris / 1000).toFixed(0)}K`, 16, 68);
 
   g.fillStyle = '#98a0ae';
-  g.fillText(`MIRA: ${scopeRenderedActive ? 'ACTIVA (512)' : 'IDLE (0 pases)'}`, 16, 98);
+  g.fillText(`MIRA: ${scopeRenderedActive ? 'ACTIVA (384)' : 'IDLE (0 pases)'}`, 16, 98);
   g.fillText(`ESPEJOS: ${world.state.mirrorActiveMode} (${world.state.mirrorMode})`, 16, 126);
 
   if (mr.active) {
@@ -2127,8 +2141,9 @@ function renderScope(eyeVec) {
     lensMat.uniforms.thermalMode.value = 0;
     return false;
   }
-  const distToEye = scopeCam.getWorldPosition(V2).distanceTo(eyeVec);
-  const aimingNow = distToEye < 0.27 || (breathHeld && distToEye < 0.36) || (vrTwoHandBrace && distToEye < 0.32);
+  rifle.updateMatrixWorld(true);
+  const distToLens = lens.getWorldPosition(V2).distanceTo(eyeVec);
+  const aimingNow = distToLens < 0.34 || (breathHeld && distToLens < 0.45) || (vrTwoHandBrace && distToLens < 0.42);
   if (!aimingNow) {
     scopeRenderedActive = false;
     lensMat.uniforms.activeAim.value = 0;
@@ -2136,28 +2151,28 @@ function renderScope(eyeVec) {
     return false;
   }
 
-  // Pancake optical eye-box offset relative to scope axis
-  scopeCam.updateMatrixWorld();
-  const localEye = scopeCam.worldToLocal(V3.copy(eyeVec));
-  const zDist = Math.max(0.14, Math.abs(localEye.z));
+  // Pancake optical eye-box offset relative to scope ocular lens
+  const localEye = lens.worldToLocal(V3.copy(eyeVec));
+  const zDist = Math.max(0.10, Math.abs(localEye.z));
   const braceDamp = vrTwoHandBrace ? 0.35 : 0.85;
   lensMat.uniforms.eyeOffset.value.set(
     THREE.MathUtils.clamp((localEye.x / zDist) * braceDamp, -0.35, 0.35),
     THREE.MathUtils.clamp((localEye.y / zDist) * braceDamp, -0.35, 0.35)
   );
+  if (mode !== 'mr') lensMat.uniforms.useVid.value = 0;
 
   const isThermal = W.id === 'wa2000' && weaponState.waThermal;
   lensMat.uniforms.thermalMode.value = isThermal ? 1.0 : 0.0;
   scopeRenderedActive = true;
   lensMat.uniforms.activeAim.value = 1;
+  scopeCam.updateMatrixWorld(true);
   const xr = renderer.xr;
   const en = xr.enabled;
   const prev = renderer.getRenderTarget();
+  const prevAutoClear = renderer.autoClear;
   xr.enabled = false;
-  lens.visible = false;
-  ret.visible = false;
-  const prevRifleHud = rifleHudMesh.visible;
-  rifleHudMesh.visible = false;
+  renderer.autoClear = true;
+  rifle.visible = false;
   world.setScopePassMode(true);
   if (isThermal) setThermalTargetsHighlight(true);
   try {
@@ -2166,10 +2181,9 @@ function renderScope(eyeVec) {
   } finally {
     if (isThermal) setThermalTargetsHighlight(false);
     renderer.setRenderTarget(prev);
+    renderer.autoClear = prevAutoClear;
     world.setScopePassMode(false);
-    lens.visible = true;
-    ret.visible = true;
-    rifleHudMesh.visible = prevRifleHud;
+    rifle.visible = true;
     xr.enabled = en;
   }
   return true;
@@ -2182,6 +2196,9 @@ const coverRay = new THREE.Raycaster();
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), Q1 = new THREE.Quaternion();
 
 function eyePos(out) {
+  if (renderer.xr.isPresenting && lastXrFrame && lastRefSpace && getXrLocalHeadPose(out, null)) {
+    return out.applyMatrix4(vrTurnRig.matrixWorld);
+  }
   return camera.getWorldPosition(out);
 }
 function rebuildRay() {
@@ -5098,8 +5115,8 @@ function applyTwoPointRifleIK(rearPos, frontPos, upSourceQuat, dt) {
     vrSmoothQ.copy(_ikTargetQ);
     vrTwoHandBrace = true;
   } else {
-    const eyeD = scopeCam.getWorldPosition(V3).distanceTo(eyePos(V1));
-    const cheekWeld = eyeD < 0.28;
+    const eyeD = lens.getWorldPosition(V3).distanceTo(eyePos(V1));
+    const cheekWeld = eyeD < 0.24;
     vrSmoothQ.slerp(_ikTargetQ, Math.min(1, dt * (cheekWeld ? 16 : 22)));
   }
   rifle.parent.getWorldQuaternion(_ikParentInvQ).invert();
@@ -5186,7 +5203,7 @@ function pollGamepads(dt) {
   const xrPrefs = xrKit?.getXRPrefs?.() || null;
   if (mode === 'vr' && state === 'playing' && (sx !== 0 || sy !== 0)) {
     rightStickRotating = true;
-    const eyeClose = scopeRenderedActive && rifle.visible && scopeCam.getWorldPosition(V3).distanceTo(eyePos(V1)) < 0.14;
+    const eyeClose = scopeRenderedActive && rifle.visible && lens.getWorldPosition(V3).distanceTo(eyePos(V1)) < 0.22;
     const fineScale = eyeClose && Math.hypot(lookX, effLookY) < 0.55 ? 0.68 : 1.0;
     const mul = vrTurnMul * fineScale;
     const prevOff = getHeadOffsetXZ(vrYaw);
